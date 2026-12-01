@@ -24,10 +24,12 @@ WorkingDirectory=/workspaces/lidex
 Environment=LIDEX_NETWORK=%i
 # CometBFT home directory holds config + data for this network.
 Environment=LIDEX_COMET_HOME=/srv/lidex/%i/cometbft
-# CometBFT binary path (operator-provided).
-Environment=COMETBFT_BIN=/usr/local/bin/cometbft
+# CometBFT binary path (operator-provided, installed at /usr/local/bin/cometbft).
+# NOTE: the executable path in ExecStart MUST be literal. systemd does not
+# expand variables in the command position, so `${COMETBFT_BIN}` there would
+# fail with status=203/EXEC. Only arguments may reference ${VARS}.
 ExecStartPre=/usr/bin/install -d -o lidex -g lidex /srv/lidex/%i/cometbft
-ExecStart=${COMETBFT_BIN} node --home ${LIDEX_COMET_HOME}
+ExecStart=/usr/local/bin/cometbft node --home ${LIDEX_COMET_HOME}
 Restart=on-failure
 RestartSec=5
 # Keep consensus transport private: no ambient network exposure beyond loopback.

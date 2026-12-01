@@ -10,7 +10,8 @@ Nothing in this section initializes, starts, or deploys Mainnet services.
 | File | Purpose | Status |
 |------|---------|--------|
 | `deploy/scripts/mainnet-init.sh` | Directory setup + input validation | Ready |
-| `deploy/scripts/mainnet-deploy.sh` | Start Mainnet services | Ready (not run) |
+| `deploy/scripts/mainnet-deploy.sh` | Start + verify Mainnet services |
+| `deploy/scripts/mainnet-stop.sh` | Stop Mainnet services (keeps data) | Ready (not run) |
 | `deploy/systemd/lidex-cometbft-mainnet.service` | CometBFT consensus (Mainnet) | Ready |
 | `deploy/systemd/lidex-abci-mainnet.service` | ABCI++ app + RPC (Mainnet) | Ready |
 | `deploy/systemd/lidex-gateway-mainnet.service` | Public API gateway (Mainnet) | Ready |

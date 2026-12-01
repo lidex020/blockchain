@@ -43,7 +43,8 @@ Public internet (443 TLS)
 | `deploy/scripts/testnet-init.sh` | Testnet directory setup + validation |
 | `deploy/scripts/testnet-deploy.sh` | Start Testnet services |
 | `deploy/scripts/mainnet-init.sh` | Mainnet directory setup + validation |
-| `deploy/scripts/mainnet-deploy.sh` | Start Mainnet services |
+| `deploy/scripts/mainnet-deploy.sh` | Start + verify Mainnet services |
+| `deploy/scripts/mainnet-stop.sh` | Stop Mainnet services (keeps data) |
 | `deploy/systemd/*-testnet.service` | Testnet systemd units |
 | `deploy/systemd/*-mainnet.service` | Mainnet systemd units |
 | `deploy/nginx/lidex-testnet.conf` | Testnet nginx config |

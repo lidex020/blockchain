@@ -24,9 +24,11 @@ Group=lidex
 WorkingDirectory=/workspaces/lidex
 Environment=LIDEX_NETWORK=mainnet
 Environment=LIDEX_COMET_HOME=/srv/lidex/mainnet/cometbft
-Environment=COMETBFT_BIN=/usr/local/bin/cometbft
+# NOTE: the executable path in ExecStart MUST be literal. systemd does not
+# expand variables in the command position, so `${COMETBFT_BIN}` there would
+# fail with status=203/EXEC. Only arguments may reference ${VARS}.
 ExecStartPre=/usr/bin/install -d -o lidex -g lidex /srv/lidex/mainnet/cometbft
-ExecStart=${COMETBFT_BIN} node --home ${LIDEX_COMET_HOME}
+ExecStart=/usr/local/bin/cometbft node --home ${LIDEX_COMET_HOME}
 Restart=on-failure
 RestartSec=5
 PrivateTmp=true
