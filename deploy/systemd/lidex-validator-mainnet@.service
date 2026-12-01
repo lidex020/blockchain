@@ -1,0 +1,34 @@
+# Systemd template unit: one CometBFT validator instance per network on a host.
+#
+# %i is the instance name, e.g. "mainnet-v1" for /srv/lidex/mainnet/instances/v1.
+#
+# Every port comes from the instance.env file written by multi-host-init.sh, so
+# ports are defined in exactly one place. All binds are loopback-only: P2P and
+# RPC are consensus transport and MUST stay private (nginx fronts the public
+# surface, never these ports).
+#
+#   sudo systemctl enable --now lidex-validator-mainnet@mainnet-v1.service
+
+[Unit]
+Description=LIDEX CometBFT validator instance (%i)
+After=network.target
+Wants=network.target
+
+[Service]
+Type=simple
+User=lidex
+Group=lidex
+WorkingDirectory=/workspaces/lidex
+EnvironmentFile=/srv/lidex/%i/instance.env
+# The executable path MUST be literal: systemd does not expand variables in the
+# ExecStart command position, and ${VAR} there fails with status=203/EXEC.
+ExecStart=/usr/local/bin/cometbft node --home ${LIDEX_COMET_HOME}
+Restart=on-failure
+RestartSec=5
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/srv/lidex
+
+[Install]
+WantedBy=multi-user.target

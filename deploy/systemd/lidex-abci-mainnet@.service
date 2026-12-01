@@ -1,0 +1,48 @@
+# Systemd template unit: one LIDEX ABCI++ app per validator instance.
+#
+# %i is the instance name, e.g. "mainnet-v1". The app connects to its local
+# CometBFT over the loopback ABCI socket and serves EVM JSON-RPC/WS/explorer on
+# the instance's private EVM port.
+#
+# Requires the matching CometBFT instance. Note the dependency is on purpose:
+# CometBFT dials the ABCI socket and retries while this unit starts, so either
+# order converges, but requiring CometBFT keeps instance lifetimes together.
+#
+#   sudo systemctl enable --now lidex-abci-mainnet@mainnet-v1.service
+
+[Unit]
+Description=LIDEX ABCI++ application (%i)
+After=network.target lidex-validator-mainnet@%i.service
+Wants=network.target
+Requires=lidex-validator-mainnet@%i.service
+
+[Service]
+Type=simple
+User=lidex
+Group=lidex
+WorkingDirectory=/workspaces/lidex
+EnvironmentFile=/srv/lidex/%i/instance.env
+Environment=LIDEX_ABCI_LISTEN=tcp://127.0.0.1:${LIDEX_ABCI_PORT}
+Environment=LIDEX_COMET_RPC_URL=http://127.0.0.1:${LIDEX_RPC_PORT}
+Environment=LIDEX_GENESIS=/srv/lidex/${LIDEX_NETWORK}/genesis.json
+Environment=LIDEX_VALIDATOR_MAP=/srv/lidex/${LIDEX_NETWORK}/comet-validator-map.json
+Environment=LIDEX_RPC_HOST=127.0.0.1
+# No faucet on Mainnet.
+Environment=LIDEX_FAUCET_KEY=
+ExecStart=/usr/bin/node /workspaces/lidex/src/abci/serve.js \
+  --genesis ${LIDEX_GENESIS} \
+  --validator-map ${LIDEX_VALIDATOR_MAP} \
+  --datadir ${LIDEX_ABCI_DATADIR} \
+  --listen tcp://127.0.0.1:${LIDEX_ABCI_PORT} \
+  --rpc-port ${LIDEX_EVM_PORT} \
+  --rpc-host 127.0.0.1 \
+  --comet-rpc-url http://127.0.0.1:${LIDEX_RPC_PORT}
+Restart=on-failure
+RestartSec=5
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/srv/lidex
+
+[Install]
+WantedBy=multi-user.target

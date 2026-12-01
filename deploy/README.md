@@ -45,6 +45,13 @@ Public internet (443 TLS)
 | `deploy/scripts/mainnet-init.sh` | Mainnet directory setup + validation |
 | `deploy/scripts/mainnet-deploy.sh` | Start + verify Mainnet services |
 | `deploy/scripts/mainnet-stop.sh` | Stop Mainnet services (keeps data) |
+| `scripts/comet-genesis.js` | Derive CometBFT genesis + ABCI validator map from verified inputs |
+| `deploy/scripts/multi-host-init.sh` | Provision N validator instances on one host, unique ports |
+| `deploy/scripts/multi-host-deploy.sh` | Start all instances and verify a real block is committed |
+| `deploy/scripts/multi-host-stop.sh` | Stop the rehearsal instances (keeps data) |
+| `deploy/single-host-validators.md` | Multi-validator-on-one-host topology and migration path |
+| `deploy/systemd/lidex-validator-mainnet@.service` | Templated CometBFT instance unit |
+| `deploy/systemd/lidex-abci-mainnet@.service` | Templated ABCI app instance unit |
 | `deploy/systemd/*-testnet.service` | Testnet systemd units |
 | `deploy/systemd/*-mainnet.service` | Mainnet systemd units |
 | `deploy/nginx/lidex-testnet.conf` | Testnet nginx config |

@@ -115,7 +115,10 @@ function loadConfig(args) {
   const genesisPath = args.genesis ?? process.env.LIDEX_GENESIS;
   if (!genesisPath) throw new Error('--genesis <file> is required (see scripts/init-devnet.js to create one)');
   const genesis = loadGenesis(genesisPath);
-  assertSupportedNetwork(genesis);
+  // The custom-consensus node must never run Mainnet. The CometBFT ABCI
+  // application needs the same genesis/params plumbing, so it opts in
+  // explicitly with allowMainnet instead of duplicating loadConfig.
+  if (!args.allowMainnet) assertSupportedNetwork(genesis);
   const datadir = args.datadir ?? path.join(path.dirname(genesisPath), 'nodes', args.port ? `p${args.port}` : 'default');
   fs.mkdirSync(datadir, { recursive: true });
 

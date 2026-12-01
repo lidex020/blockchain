@@ -127,7 +127,7 @@ async function createCometApplication(args) {
   }
   const validatorMappings = loadValidatorMappings(args['validator-map']);
   const datadir = prepareDedicatedDataDir(args.datadir, genesis);
-  const config = loadConfig({ ...args, genesis: genesisPath, datadir });
+  const config = loadConfig({ ...args, genesis: genesisPath, datadir, allowMainnet: true });
   let chain;
   try {
     chain = await Chain.create({

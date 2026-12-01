@@ -85,8 +85,8 @@ class ABCIApplication {
   constructor({ chain, network, validatorMappings, stateFile }) {
     if (!chain) throw new TypeError('a LIDEX Chain instance is required');
     const networkName = String(network ?? '').toLowerCase();
-    if (networkName !== 'devnet' && networkName !== 'testnet') {
-      throw new Error('the CometBFT ABCI application is limited to explicit devnet/testnet configurations');
+    if (networkName !== 'devnet' && networkName !== 'testnet' && networkName !== 'mainnet') {
+      throw new Error('the CometBFT ABCI application requires an explicit devnet, testnet or mainnet configuration');
     }
     if (!Array.isArray(validatorMappings)) throw new TypeError('an explicit validator public-key mapping array is required');
     this.chain = chain;

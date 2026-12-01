@@ -295,7 +295,7 @@ async function run(suite) {
     }
   });
 
-  await suite.test('fails closed for missing validator mappings and any Mainnet application startup', async () => {
+  await suite.test('fails closed for missing validator mappings and unknown networks', async () => {
     const context = await createContext();
     try {
       await assertRejects(
@@ -307,18 +307,57 @@ async function run(suite) {
         })),
         /at least one explicit testnet validator mapping/
       );
+      // Mainnet is supported, but only when the network is named explicitly.
+      await assertRejects(
+        () => Promise.resolve(new ABCIApplication({
+          chain: context.chain,
+          network: 'not-a-network',
+          validatorMappings: context.mappings,
+          stateFile: context.stateFile,
+        })),
+        /requires an explicit devnet, testnet or mainnet configuration/
+      );
+      // A mainnet application must still refuse to start without mappings.
       await assertRejects(
         () => Promise.resolve(new ABCIApplication({
           chain: context.chain,
           network: 'mainnet',
-          validatorMappings: context.mappings,
+          validatorMappings: [],
           stateFile: context.stateFile,
         })),
-        /limited to explicit devnet\/testnet/
+        /at least one explicit testnet validator mapping/
       );
     } finally {
       await closeContext(context);
     }
+  });
+
+  await suite.test('accepts an explicit Mainnet application with verified mappings', async () => {
+    const context = await createContext();
+    try {
+      const app = await ABCIApplication.create({
+        chain: context.chain,
+        network: 'mainnet',
+        validatorMappings: context.mappings,
+        stateFile: context.stateFile,
+      });
+      assertEqual(app.network, 'mainnet', 'mainnet app network');
+      // Mainnet genesis is the same fixture chain here, so the mapped validator
+      // set must still be enforced exactly as on testnet.
+      const updates = initValidators(app);
+      assertEqual(updates.length, context.mappings.length, 'mainnet InitChain validator count');
+      assert(app.info().data.includes('lidex'), 'mainnet app info');
+    } finally {
+      await closeContext(context);
+    }
+  });
+
+  await suite.test('the custom-consensus node still refuses Mainnet unless the ABCI path opts in', () => {
+    const { assertSupportedNetwork } = require('../src/node');
+    assertRejects(
+      () => Promise.resolve(assertSupportedNetwork({ network: 'mainnet' })),
+      /Mainnet must be started via the CometBFT ABCI application/
+    );
   });
 
   await suite.test('loads the checked-in devnet fixture profile and resolves its paths', async () => {
