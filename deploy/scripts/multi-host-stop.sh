@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Stop the single-host multi-validator rehearsal for one network.
+# Stop the LIDEX Mainnet validator instances for one network.
 #
 # Stops services only. Chain data, keys and genesis are never deleted.
 #
@@ -21,7 +21,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-echo "==> Stopping LIDEX $NETWORK rehearsal instances"
+echo "==> Stopping LIDEX $NETWORK validator instances"
 
 # Reverse order: applications before consensus.
 for ((i = COUNT; i >= 1; i--)); do

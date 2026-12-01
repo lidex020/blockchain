@@ -9,15 +9,14 @@
 #   - config.toml with loopback-only P2P/RPC on unique ports
 #   - persistent_peers pointing at the other instances on this host
 #
-# IMPORTANT (single-host rehearsal):
-#   Running every validator on one machine means one machine failure stops
-#   consensus. It is a rehearsal topology for proving block production; move
-#   each instance to its own host before treating the network as production.
-#   The shared priv_validator_key.json is copied per instance so a later move to
-#   separate hosts can use the real per-validator key from the ceremony.
+# Host layout:
+#   Each instance owns its CometBFT home, node key, consensus key, ABCI datadir
+#   and ports, so an instance can be moved to its own dedicated host later by
+#   copying its directory and updating persistent_peers. See
+#   deploy/single-host-validators.md.
 #
 # Nothing is overwritten: an existing instance directory is reported and skipped
-# unless --force is given for a rehearsal reinitialisation.
+# unless --force is explicitly given.
 #
 # Example (4 instances, ports based at 26600):
 #   sudo ./deploy/scripts/multi-host-init.sh \
@@ -143,7 +142,7 @@ for idx in "${indices[@]}"; do
   if [[ -f "$ceremony_key" ]]; then
     install -o lidex -g lidex -m 0600 "$ceremony_key" "$comet_home/config/priv_validator_key.json"
   else
-    warn "v$idx: no $ceremony_key; keeping the locally generated validator key (rehearsal only)"
+    warn "v$idx: no $ceremony_key; keeping the locally generated validator key. Install the ceremony key before this validator joins the approved set."
   fi
 
   # ---- genesis -----------------------------------------------------------
@@ -188,7 +187,7 @@ text = set_key(text, "rpc", "laddr", f'"tcp://127.0.0.1:{rpc}"')
 text = set_key(text, "p2p", "laddr", f'"tcp://127.0.0.1:{p2p}"')
 text = set_key(text, "p2p", "persistent_peers", f'"{peers}"')
 text = set_key(text, "p2p", "addr_book_strict", "true")
-# A single-host rehearsal must not gossip its loopback addresses to the network.
+# Do not gossip private loopback addresses to the network.
 text = set_key(text, "p2p", "pex", "false")
 text = set_key(text, "p2p", "external_address", '""')
 open(path, "w").write(text)

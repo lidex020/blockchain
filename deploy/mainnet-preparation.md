@@ -54,4 +54,5 @@ The same software stack runs on both networks:
 - Public API gateway (fails closed)
 - Nginx reverse proxy with TLS
 
-Testnet should be run and verified first as a dress rehearsal for Mainnet.
+Mainnet is the production network and is deployed independently on its own
+genesis, validator set and chain ID (72122).

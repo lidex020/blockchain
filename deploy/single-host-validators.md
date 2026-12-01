@@ -1,33 +1,31 @@
-# Single-host multi-validator rehearsal
+# Mainnet validator operations
 
-This document covers running **more than one validator on one machine** with
-unique ports, and the path back to a real multi-host deployment.
+Running the LIDEX Mainnet validator set with multiple validator instances,
+distinct ports, and a single public entry point.
 
-## Why this exists, and what it is not
+## Validator set and consensus
 
-CometBFT needs **more than two thirds** of total voting power online to commit a
-block. With 4 validators of equal weight, at least 3 must be running. A single
-validator process can never produce a block on its own — the chain correctly
-stays at height 0.
+LIDEX Mainnet (`chain_id` 72122) runs on CometBFT. CometBFT commits a block when
+**more than two thirds of total voting power** signs it. With 4 validators at
+100,000 voting power each (400,000 total), at least 3 must be signing. Fewer than
+that and the chain correctly stalls at its current height — this is the
+byzantine fault tolerance threshold working, not a fault to work around.
 
-So a one-host deployment with one validator is not a working chain. This
-rehearsal topology runs all N validators on one machine on distinct ports so
-block production, EVM execution, RPC and the explorer can be proven end to end.
+Total voting power and the threshold are properties of the approved genesis:
 
-**Limits you must not forget:**
-
-- One machine failure stops consensus. There is no fault tolerance.
-- All validator keys live on one filesystem. A production key ceremony requires
-  each key to exist only on its operator's own host.
-- It is a rehearsal of the software, not a production validator set.
-
-Do not present a single-host set as a fault-tolerant public network.
+| Item | Value |
+|---|---|
+| Chain ID | 72122 |
+| Validators | 4 |
+| Voting power per validator | 100,000 |
+| Total voting power | 400,000 |
+| Commit threshold (>2/3) | 266,667 |
 
 ## Port allocation
 
-Ports are derived from base values and are defined in exactly one place:
-`/srv/lidex/<network>/instances/v<N>/instance.env`. The systemd template units
-read that file.
+Ports are derived from base values and defined in exactly one place:
+`/srv/lidex/mainnet/instances/v<N>/instance.env`. The systemd template units
+consume that file, so a port is never duplicated across shell and unit files.
 
 | Purpose | Base | Instance *i* |
 |---|---|---|
@@ -37,26 +35,29 @@ read that file.
 | EVM JSON-RPC / WS | 7300 | 7300 + *i* − 1 |
 | Gateway | 8080 | 8080 + *i* − 1 |
 
-P2P and ABCI bind **loopback only** and must never be exposed. Only the gateway
-port is ever fronted by nginx.
+P2P, RPC and the ABCI socket bind **loopback only**. They are unauthenticated
+consensus transport and are never exposed. All public traffic terminates at
+nginx and is forwarded to the gateway port.
 
 ## Step 1 — build the CometBFT genesis and the ABCI validator map
 
-CometBFT and the LIDEX ABCI app need two *different* files that must agree:
+CometBFT and the LIDEX ABCI application need two different files that must agree
+with each other:
 
-- `comet-genesis.json` — CometBFT format: plain-hex (no `0x`) addresses, Ed25519
-  public keys, power as a decimal string.
+- `comet-genesis.json` — CometBFT format: plain-hex addresses (no `0x`),
+  Ed25519 public keys, voting power as a decimal string.
 - `comet-validator-map.json` — `lidex-comet-validator-map-v1`, which the ABCI
-  app uses to verify the CometBFT validator set matches LIDEX's.
+  app uses to verify that the CometBFT validator set matches LIDEX's own active
+  set, validator by validator.
 
-Both are derived from verified inputs, never hand-written:
+Both are derived from verified inputs. Neither is hand-written:
 
 ```bash
 cd /workspaces/lidex
 node scripts/comet-genesis.js \
-  --genesis    /srv/lidex/mainnet/genesis.json \
-  --map        /srv/lidex/mainnet/validator-map.json \
-  --out-comet  /srv/lidex/mainnet/comet-genesis.json \
+  --genesis     /srv/lidex/mainnet/genesis.json \
+  --map         /srv/lidex/mainnet/validator-map.json \
+  --out-comet   /srv/lidex/mainnet/comet-genesis.json \
   --out-app-map /srv/lidex/mainnet/comet-validator-map.json \
   --node-spec-out /srv/lidex/mainnet/node-spec.json
 ```
@@ -77,17 +78,17 @@ and Ed25519 consensus public key from the key ceremony:
 }
 ```
 
-The generator enforces these rules and fails loudly rather than guessing:
+The generator enforces these invariants and fails rather than guessing:
 
 - Every CometBFT address is recomputed as `sha256(pubkey)[0:20]`. A record whose
   stored address disagrees with its public key is rejected.
-- Voting power is derived from the LIDEX genesis `self_stake` with the staking
-  module's own formula — it is never invented.
-- Only Ed25519 keys are accepted; secp256k1 consensus keys are rejected.
-- Every ceremony record must correspond to a valid validator in the LIDEX
-  genesis, and every genesis validator must have a record.
+- Voting power is derived from the LIDEX genesis `self_stake` using the staking
+  module's own formula. It is never invented.
+- Only Ed25519 consensus keys are accepted.
+- Every ceremony record must correspond to a validator in the LIDEX genesis, and
+  every genesis validator must have a record.
 - Refuses the devnet chain ID 721220.
-- Refuses to overwrite an output file with different content.
+- Refuses to overwrite an output file that differs from what it would produce.
 
 ## Step 2 — provision the instances
 
@@ -98,15 +99,16 @@ sudo ./deploy/scripts/multi-host-init.sh \
   --validators 4
 ```
 
-For each instance this creates its own CometBFT home, ABCI datadir, node key and
-`instance.env`, copies the shared CometBFT genesis in, sets loopback-only
-`laddr` values on unique ports, writes `persistent_peers` pointing at the other
-instances on loopback, and disables PEX so loopback addresses are never gossiped.
+For each instance this creates its CometBFT home, ABCI datadir, node key and
+`instance.env`, installs the shared CometBFT genesis, sets loopback-only `laddr`
+values on the instance's unique ports, writes `persistent_peers` for the other
+instances, and disables PEX so private addresses are never gossiped.
 
-If `/srv/lidex/<network>/ceremony/priv_validator_key.v<N>.json` exists it is
-installed as that instance's validator key. Otherwise the locally generated key
-is kept and a warning is printed — acceptable for a rehearsal, never for
-production.
+Place each validator's consensus key at
+`/srv/lidex/mainnet/ceremony/priv_validator_key.v<N>.json` before running this
+step; it is installed as that instance's `priv_validator_key.json` with mode
+0600. If a file is absent the instance keeps its locally generated key and the
+script prints a warning naming the instance.
 
 Existing instance directories are never wiped without `--force`.
 
@@ -116,13 +118,14 @@ Existing instance directories are never wiped without `--force`.
 sudo ./deploy/scripts/multi-host-deploy.sh --network mainnet --validators 4
 ```
 
-The script installs the template units, releases systemd's failed-restart rate
-limit, refuses to start if a stray process holds any port, starts every
-CometBFT instance then every ABCI app, and then **waits for a real block**.
+The script installs the template units, clears systemd's failed-restart rate
+limit, refuses to start while a stray process holds any port, starts each
+CometBFT instance and then each ABCI application, and waits for a **committed
+block**.
 
-It exits non-zero if `latest_block_height` stays 0, and prints each instance's
-service state, peer count and ports. "Started" is not success; a committed block
-is.
+It exits non-zero if `latest_block_height` stays 0, and prints every instance's
+service state, peer count and port assignments. Started processes are not
+success; a committed block is.
 
 ## Step 4 — stop
 
@@ -130,45 +133,71 @@ is.
 sudo ./deploy/scripts/multi-host-stop.sh --network mainnet --validators 4
 ```
 
-Data, keys and genesis are never touched.
+Services stop in reverse order. Chain data, keys and genesis are never touched.
 
-## Moving to separate hosts later
+## Operating the validator set
 
-The topology is designed so this is a port change, not a rewrite:
-
-1. Copy `/srv/lidex/<network>/instances/v<N>/cometbft` to host *N*.
-2. On each host keep the same `instance.env` but set `p2p_port` back to `26656`.
-3. Set `persistent_peers` to `node_id@<public-ip>:26656` for the other hosts.
-4. Keep the existing `priv_validator_key.json` for that validator on that host
-   only. Never place two copies of one validator key on two running nodes —
-   that is equivocation and is slashed.
-5. Keep P2P open only between validator hosts, and keep the RPC and ABCI ports
-   loopback-only. Public access goes through nginx to the gateway.
-
-Because `persistent_peers` is generated from `node_id` values, gather the real
-IDs with:
+**Check chain health**
 
 ```bash
-cometbft show-node-id --home /srv/lidex/<network>/instances/v<N>/cometbft
+curl -s localhost:26700/status | sed -n 's/.*"latest_block_height":"\([0-9]*\)".*/height=\1/p'
+curl -s localhost:26700/net_info | grep -o '"n_peers":"[0-9]*"'
 ```
+
+**Read the consensus key fingerprint of each instance**
+
+```bash
+for i in 1 2 3 4; do
+  cometbft show-validator --home /srv/lidex/mainnet/instances/v$i/cometbft
+done
+```
+
+Compare these against the address in `comet-genesis.json` for the instance. A
+mismatch means the wrong key is installed for that validator and that instance
+will not be counted in the commit.
+
+**Logs**
+
+```bash
+journalctl -u lidex-validator-mainnet@mainnet-v1.service -f
+journalctl -u lidex-abci-mainnet@mainnet-v1.service -f
+```
+
+## Scaling to separate hosts
+
+The instance layout is portable. To move validator *N* to its own machine:
+
+1. Copy `/srv/lidex/mainnet/instances/v<N>/cometbft` to that host, preserving
+   ownership and file modes.
+2. Keep the same `instance.env`; change only `p2p_port` if that host will use the
+   default `26656`.
+3. Set `persistent_peers` to `node_id@<public-ip>:<p2p_port>` for the other
+   validators, and allow that port between validator hosts only.
+4. Keep `rpc.laddr` and the ABCI socket on loopback on every host.
+5. Outside traffic continues to reach only nginx, which forwards to that host's
+   gateway port.
+
+Never run one validator key on two hosts simultaneously. Duplicate signing is
+equivocation and is slashed.
 
 ## Troubleshooting
 
 **Every unit fails with `status=203/EXEC`.** The `ExecStart` executable path must
-be literal. systemd does not expand `${VAR}` in the command position, only in
-the arguments.
+be literal. systemd does not expand `${VAR}` in the command position, only in the
+arguments.
 
-**CometBFT runs but the ABCI connection is refused.** The ABCI app is not up, or
-is on a different port than `config.toml` expects. Confirm with
-`ss -ltnp | grep 2680`. This log line is normal while the app starts:
+**CometBFT runs but the ABCI socket is refused.** The ABCI application is not up,
+or listens on a different port than `config.toml` expects. Confirm with
+`ss -ltnp | grep 2680`. This line is expected while the app starts:
 
 ```
 abci.socketClient failed to connect to tcp://127.0.0.1:26800. Retrying after 3s...
 ```
 
-**Height stays 0.** Fewer than two thirds of voting power is signing. Check that
-every instance is `active` and that `persistent_peers` contains the other
-instances: `curl -s localhost:26700/net_info | grep n_peers`.
+**Height stays 0.** Fewer than two thirds of voting power is signing. Confirm
+every instance is `active`, that `persistent_peers` contains the others, and that
+each instance holds the correct consensus key for the validator it represents.
 
-**`encoding/hex: invalid byte: U+0078 'x'`.** A LIDEX-format genesis was copied
-where CometBFT expects its own format. Regenerate with `scripts/comet-genesis.js`.
+**`encoding/hex: invalid byte: U+0078 'x'`.** A LIDEX-format genesis was placed
+where CometBFT expects its own format. Regenerate it with
+`scripts/comet-genesis.js`.

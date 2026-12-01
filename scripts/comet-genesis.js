@@ -317,8 +317,8 @@ function main() {
   // >2/3 of total power must be able to sign, otherwise the chain stalls.
   if (result.cometGenesis.validators.length === 1) {
     process.stdout.write(
-      '\nWARNING: a single validator holds 100% of power. That is fine for a rehearsal\n' +
-        '         but it is a single point of failure, not a production validator set.\n'
+      '\nWARNING: a single validator holds 100% of voting power. That is a single\n' +
+        '         point of failure: no fault tolerance and no byzantine threshold.\n'
     );
   }
 }

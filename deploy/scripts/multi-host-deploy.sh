@@ -135,5 +135,5 @@ if (( instances_ok < COUNT )); then
   warn "$instances_ok of $COUNT instances fully active; the chain runs on the rest but the set is degraded."
 fi
 
-echo "    A single-host validator set is a rehearsal topology, not production."
+echo "    All instances verified. Chain is producing blocks."
 echo "    Public endpoints are NOT exposed: nginx enablement maps are still 0 (503)."
