@@ -177,9 +177,21 @@ function build({ genesisPath, mapPath, genesisTime, initialHeight }) {
     if (declared !== null) {
       const normalized = String(declared).replace(/^0x/i, '').toLowerCase();
       if (normalized !== cometAddress) {
+        // A very common mistake is applying the secp256k1/Bitcoin address rule
+        // ripemd160(sha256(pubkey)) to an Ed25519 consensus key. Name it, so the
+        // fix is obvious instead of mysterious.
+        const bitcoinStyle = crypto
+          .createHash('ripemd160')
+          .update(crypto.createHash('sha256').update(pub.bytes).digest())
+          .digest()
+          .toString('hex');
+        const hint =
+          normalized === bitcoinStyle
+            ? ' That value is ripemd160(sha256(pubkey)), the secp256k1/Bitcoin rule; CometBFT uses sha256(pubkey)[0:20] for Ed25519 keys.'
+            : '';
         fail(
-          `${label}: stored CometBFT address ${normalized} does not match sha256(pubkey)[0:20] ${cometAddress}. ` +
-            'The record and the public key disagree; fix the ceremony record rather than overriding this check.'
+          `${label}: stored CometBFT address ${normalized} does not match sha256(pubkey)[0:20] ${cometAddress}.` +
+            `${hint} The record and the public key disagree; fix the ceremony record rather than overriding this check.`
         );
       }
     }
@@ -323,6 +335,13 @@ function main() {
   }
 }
 
-if (require.main === module) main();
+if (require.main === module) {
+  // Piping into `head`/`less` closes stdout early; that is not an error.
+  process.stdout.on('error', (error) => {
+    if (error.code === 'EPIPE') process.exit(0);
+    throw error;
+  });
+  main();
+}
 
 module.exports = { build, readPubKey, cometAddressForKey };
