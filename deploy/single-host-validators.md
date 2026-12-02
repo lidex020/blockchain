@@ -104,6 +104,23 @@ For each instance this creates its CometBFT home, ABCI datadir, node key and
 values on the instance's unique ports, writes `persistent_peers` for the other
 instances, and disables PEX so private addresses are never gossiped.
 
+### Required P2P options when peers share a host
+
+Three `[p2p]` settings decide whether a single-host peer set can connect at all.
+`multi-host-init.sh` writes all three; the preflight verifies all three.
+
+| option | value | why |
+|---|---|---|
+| `addr_book_strict` | `false` | The strict rule rejects peer entries for private and loopback addresses, so `127.0.0.1` peers are undiallable. |
+| `allow_duplicate_ip` | `true` | CometBFT's duplicate-connection filter keys on the **peer address, not the node ID**. Every validator here reaches the others from `127.0.0.1`, so with this `false` the first inbound from that address wins and the rest are dropped. |
+| `pex` | `false` | Private addresses must not be gossiped. The peer set is fixed in `persistent_peers`, so no discovery is wanted. |
+
+`allow_duplicate_ip` is the one that fails quietly. The symptom is a node
+reporting **one** peer while its `persistent_peers` correctly lists all the
+others, with `filtered CONN<127.0.0.1:…>: duplicate CONN<127.0.0.1:…>` in the
+journal and no connection ever reaching the other instances' ports. Consensus
+then cannot reach the two-thirds threshold and height stays 0.
+
 Place each validator's consensus key at
 `/srv/lidex/mainnet/ceremony/priv_validator_key.v<N>.json` before running this
 step; it is installed as that instance's `priv_validator_key.json` with mode
@@ -197,6 +214,27 @@ abci.socketClient failed to connect to tcp://127.0.0.1:26800. Retrying after 3s.
 **Height stays 0.** Fewer than two thirds of voting power is signing. Confirm
 every instance is `active`, that `persistent_peers` contains the others, and that
 each instance holds the correct consensus key for the validator it represents.
+
+Check the mesh first, because it fails silently:
+
+```
+curl -s http://127.0.0.1:26700/net_info | grep -o '"n_peers":"[0-9]*"'
+```
+
+Each instance must report `3` with four validators. A node reporting `1` while
+its `persistent_peers` names the other three is the `allow_duplicate_ip`
+signature described above, not a port or firewall problem. Cross-check with
+`ss -tnp | grep -E '2660[0-3]'`: if a P2P port appears in no established socket,
+that instance is not in the mesh. Run `mainnet-preflight.sh`; it checks this.
+
+**Height advanced once and then stalled.** Look for evidence of a validator that
+refused to sign, which happens when its `priv_validator_state.json` records a
+height at or above the one the network is on. The journal will name it:
+`CONFLICT: vote ... regression` or `double signing attempt`. With a single
+committed block still in the chain, the safe remedy is to stop all instances,
+reset every `priv_validator_state.json` to `{"height":"0","round":0,"step":0}`,
+and restart. Reset all of them together; resetting one leaves the set
+inconsistent.
 
 **`encoding/hex: invalid byte: U+0078 'x'`.** A LIDEX-format genesis was placed
 where CometBFT expects its own format. Regenerate it with
