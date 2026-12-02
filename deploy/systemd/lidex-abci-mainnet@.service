@@ -1,14 +1,15 @@
 # Systemd template unit: one LIDEX ABCI++ app per validator instance.
 #
-# %i is the instance name, e.g. "mainnet-v1". The app connects to its local
-# CometBFT over the loopback ABCI socket and serves EVM JSON-RPC/WS/explorer on
-# the instance's private EVM port.
+# %i is the instance name, e.g. "v1". Every path and port comes from the
+# instance.env written by multi-host-init.sh.
 #
-# Requires the matching CometBFT instance. Note the dependency is on purpose:
-# CometBFT dials the ABCI socket and retries while this unit starts, so either
-# order converges, but requiring CometBFT keeps instance lifetimes together.
+# IMPORTANT: systemd does NOT expand ${VAR} inside Environment= values. Nesting
+# one variable inside another (LIDEX_GENESIS=/srv/lidex/${LIDEX_NETWORK}/...) is
+# passed to the process as literal text, which is why the genesis path arrived
+# as '/srv/lidex/${LIDEX_NETWORK}/genesis.json'. All variable data therefore
+# lives in instance.env as plain values; only constants are set here.
 #
-#   sudo systemctl enable --now lidex-abci-mainnet@mainnet-v1.service
+#   sudo systemctl enable --now lidex-abci-mainnet@v1.service
 
 [Unit]
 Description=LIDEX ABCI++ application (%i)
@@ -22,21 +23,16 @@ User=lidex
 Group=lidex
 WorkingDirectory=/workspaces/lidex
 EnvironmentFile=/srv/lidex/mainnet/instances/%i/instance.env
-Environment=LIDEX_ABCI_LISTEN=tcp://127.0.0.1:${LIDEX_ABCI_PORT}
-Environment=LIDEX_COMET_RPC_URL=http://127.0.0.1:${LIDEX_RPC_PORT}
-Environment=LIDEX_GENESIS=/srv/lidex/${LIDEX_NETWORK}/genesis.json
-Environment=LIDEX_VALIDATOR_MAP=/srv/lidex/${LIDEX_NETWORK}/comet-validator-map.json
-Environment=LIDEX_RPC_HOST=127.0.0.1
-# No faucet on Mainnet.
+# Mainnet has no faucet.
 Environment=LIDEX_FAUCET_KEY=
 ExecStart=/usr/bin/node /workspaces/lidex/src/abci/serve.js \
   --genesis ${LIDEX_GENESIS} \
   --validator-map ${LIDEX_VALIDATOR_MAP} \
   --datadir ${LIDEX_ABCI_DATADIR} \
-  --listen tcp://127.0.0.1:${LIDEX_ABCI_PORT} \
+  --listen ${LIDEX_ABCI_LISTEN} \
   --rpc-port ${LIDEX_EVM_PORT} \
-  --rpc-host 127.0.0.1 \
-  --comet-rpc-url http://127.0.0.1:${LIDEX_RPC_PORT}
+  --rpc-host ${LIDEX_RPC_HOST} \
+  --comet-rpc-url ${LIDEX_COMET_RPC_URL}
 Restart=on-failure
 RestartSec=5
 PrivateTmp=true

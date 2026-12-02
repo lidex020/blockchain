@@ -173,9 +173,9 @@ for idx in "${indices[@]}"; do
   peers="$(peer_string "$idx")"
 
   # Only set the keys this deployment owns; leave the rest at CometBFT defaults.
-  python3 - "$cfg" "$p2p_port" "$rpc_port" "$peers" "$NETWORK" <<'PY'
+  python3 - "$cfg" "$p2p_port" "$rpc_port" "$abci_port" "$peers" "$NETWORK" <<'PY'
 import sys, re
-path, p2p, rpc, peers, network = sys.argv[1:6]
+path, p2p, rpc, abci, peers, network = sys.argv[1:7]
 text = open(path).read()
 
 def set_key(text, section, key, value):
@@ -188,7 +188,7 @@ def set_key(text, section, key, value):
     nxt = text.find("\n[", body)
     end = len(text) if nxt < 0 else nxt
     block = text[body:end]
-    pattern = re.compile(rf"(?m)^\s*{re.escape(key)}\s*=.*$")
+    pattern = re.compile(rf"(?m)^[ \t]*{re.escape(key)}[ \t]*=.*$")
     if pattern.search(block):
         block = pattern.sub(f"{key} = {value}", block, count=1)
     else:
@@ -196,6 +196,21 @@ def set_key(text, section, key, value):
     return text[:body] + block + text[end:]
 
 text = set_key(text, "rpc", "laddr", f'"tcp://127.0.0.1:{rpc}"')
+def set_top_key(text, key, value):
+    """Replace a top-level key (before any [section]), inserting if absent."""
+    first_section = text.find("\n[")
+    head = text if first_section < 0 else text[:first_section]
+    tail = "" if first_section < 0 else text[first_section:]
+    pattern = re.compile(rf"(?m)^[ \t]*{re.escape(key)}[ \t]*=.*$")
+    if pattern.search(head):
+        head = pattern.sub(f"{key} = {value}", head, count=1)
+    else:
+        head = head.rstrip("\n") + f"\n{key} = {value}\n"
+    return head + tail
+
+# proxy_app is a TOP-LEVEL key in config.toml, not a section entry. Each
+# instance must dial its own ABCI socket; the default is the shared 26658.
+text = set_top_key(text, "proxy_app", f'"tcp://127.0.0.1:{abci}"')
 text = set_key(text, "p2p", "laddr", f'"tcp://127.0.0.1:{p2p}"')
 text = set_key(text, "p2p", "persistent_peers", f'"{peers}"')
 text = set_key(text, "p2p", "addr_book_strict", "true")
@@ -270,6 +285,11 @@ LIDEX_CHAIN_ID=${CHAIN_ID}
 LIDEX_NODE_ID=${node_id}
 LIDEX_COMET_HOME=${comet_home}
 LIDEX_ABCI_DATADIR=${abci_dir}
+LIDEX_GENESIS=${BASE_DIR}/genesis.json
+LIDEX_VALIDATOR_MAP=${BASE_DIR}/comet-validator-map.json
+LIDEX_COMET_RPC_URL=http://127.0.0.1:${rpc_port}
+LIDEX_ABCI_LISTEN=tcp://127.0.0.1:${abci_port}
+LIDEX_RPC_HOST=127.0.0.1
 LIDEX_P2P_PORT=${p2p_port}
 LIDEX_RPC_PORT=${rpc_port}
 LIDEX_ABCI_PORT=${abci_port}
