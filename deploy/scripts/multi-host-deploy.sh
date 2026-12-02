@@ -127,6 +127,41 @@ wait_status "$RPC_BASE_PORT" 40 || {
   fail "CometBFT RPC never answered on $RPC_BASE_PORT"
 }
 
+# Wait for the peer mesh to actually form. A snapshot taken one second after
+# startup reports partial peer counts while nodes are still dialling, which
+# reads as a networking fault when it is just timing. Every instance must see
+# COUNT-1 peers before consensus can possibly reach the 2/3 threshold.
+log "waiting for peer mesh: each instance must see $((COUNT - 1)) peers"
+PEERS_OK=0
+for ((t = 0; t < 60; t++)); do
+  PEERS_OK=1
+  for ((i = 1; i <= COUNT; i++)); do
+    # shellcheck disable=SC1090
+    source "$instances_base/v$i/instance.env"
+    n="$(curl -fsS --max-time 2 "http://127.0.0.1:$LIDEX_RPC_PORT/net_info" 2>/dev/null \
+      | grep -o '"n_peers":"[0-9]*"' | head -n1 | grep -o '[0-9]*' || true)"
+    [[ "${n:-0}" -ge $((COUNT - 1)) ]] || { PEERS_OK=0; break; }
+  done
+  (( PEERS_OK )) && break
+  sleep 1
+done
+
+if (( ! PEERS_OK )); then
+  warn "peer mesh never formed; consensus cannot start without it"
+  for ((i = 1; i <= COUNT; i++)); do
+    # shellcheck disable=SC1090
+    source "$instances_base/v$i/instance.env"
+    n="$(curl -fsS --max-time 2 "http://127.0.0.1:$LIDEX_RPC_PORT/net_info" 2>/dev/null \
+      | grep -o '"n_peers":"[0-9]*"' | head -n1 | grep -o '[0-9]*' || echo '?')"
+    echo "    v$i sees ${n:-?} peer(s)" >&2
+  done
+  echo "    Journal, filtered for the p2p layer:" >&2
+  journalctl -u "lidex-validator-mainnet@v1.service" -n 60 --no-pager 2>/dev/null \
+    | grep -iE 'dial|duplicate|reject|peer' | tail -n 12 >&2 || true
+else
+  log "    peer mesh complete"
+fi
+
 log "waiting for block production (needs >2/3 of voting power signing)"
 HEIGHT=0
 for ((t = 0; t < 60; t++)); do

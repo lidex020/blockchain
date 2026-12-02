@@ -238,6 +238,13 @@ text = set_key(text, "p2p", "persistent_peers", f'"{peers}"')
 # Peers here are on 127.0.0.1 by design (P2P binds loopback, so the boundary is
 # the host itself), so this must be false or no peer can ever be dialled.
 text = set_key(text, "p2p", "addr_book_strict", "false")
+# Every validator on this host reaches the others from 127.0.0.1. CometBFT's
+# duplicate-connection filter keys on the PEER IP, not the node id, and
+# allow_duplicate_ip defaults to false -- so the first inbound from 127.0.0.1
+# wins and every other peer from that address is dropped as "duplicate CONN".
+# The symptom is exactly one peer per node, which stalls consensus below the
+# 2/3 threshold. Each instance still has its own port and its own node key.
+text = set_key(text, "p2p", "allow_duplicate_ip", "true")
 # Do not gossip private loopback addresses to the network.
 text = set_key(text, "p2p", "pex", "false")
 text = set_key(text, "p2p", "external_address", '""')

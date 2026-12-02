@@ -178,8 +178,12 @@ for ((i = 1; i <= COUNT; i++)); do
     # addr_book_strict refuses private/loopback peer addresses, which is exactly
     # what a single-host peer set looks like.
     bad "v$i has addr_book_strict enabled; loopback peers will never connect"
+  elif ! grep -qE '^[[:space:]]*allow_duplicate_ip[[:space:]]*=[[:space:]]*true' "$cfg"; then
+    # With every peer on 127.0.0.1 CometBFT's dedup filter (keyed on peer IP)
+    # drops all but the first connection, leaving one peer per node.
+    bad "v$i has allow_duplicate_ip disabled; only one loopback peer can connect"
   else
-    ok "v$i has $peer_count peers, no self-reference, addr_book_strict=false"
+    ok "v$i has $peer_count peers, no self-reference, loopback P2P options set"
   fi
 done
 
