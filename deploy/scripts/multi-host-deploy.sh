@@ -32,11 +32,11 @@ instances_base="$BASE_DIR/instances"
 command -v cometbft >/dev/null 2>&1 || fail "cometbft not found on PATH"
 [[ -d "$instances_base" ]] || fail "no instances at $instances_base (run multi-host-init.sh first)"
 
-# RPC base is read from an instance env file so it is not duplicated here.
+# v1's env holds the lowest RPC port, which is the base used for verification.
 [[ -f "$instances_base/v1/instance.env" ]] || fail "missing $instances_base/v1/instance.env"
 # shellcheck disable=SC1090
 source "$instances_base/v1/instance.env"
-RPC_BASE_PORT=$(( LIDEX_RPC_PORT - 1 ))
+RPC_BASE_PORT="$LIDEX_RPC_PORT"
 
 log "installing systemd units"
 install -m 0644 deploy/systemd/lidex-validator-mainnet@.service /etc/systemd/system/
@@ -82,13 +82,22 @@ wait_status() {
   return 1
 }
 
-log "waiting for CometBFT RPC on 127.0.0.1:$RPC_BASE_PORT"
+log "waiting for CometBFT RPC on 127.0.0.1:$RPC_BASE_PORT (from v1 instance.env)"
 wait_status "$RPC_BASE_PORT" 30 || {
+  # Dump every instance, not only inactive ones: a unit can be "active" while
+  # the node is stuck on a config or ABCI error, and that is the case worth
+  # seeing. Report what was actually listening too.
+  echo "" >&2
+  echo "--- RPC on 127.0.0.1:$RPC_BASE_PORT did not answer ---" >&2
+  echo "listening ports in range:" >&2
+  ss -ltn 2>/dev/null | awk 'NR>1 {print $4}' | grep -E ':(266[0-9][0-9]|73[0-9][0-9])$' | sort >&2 || echo "  none" >&2
   for ((i = 1; i <= COUNT; i++)); do
     unit="lidex-validator-mainnet@v$i.service"
-    systemctl is-active --quiet "$unit" || { echo "--- $unit ---" >&2; journalctl -u "$unit" -n 30 --no-pager >&2 || true; }
+    echo "" >&2
+    echo "--- $unit ($(systemctl is-active "$unit" 2>/dev/null || echo unknown)) ---" >&2
+    journalctl -u "$unit" -n 25 --no-pager 2>&1 >&2 || true
   done
-  fail "CometBFT RPC never answered"
+  fail "CometBFT RPC never answered on $RPC_BASE_PORT"
 }
 
 log "waiting for block production (needs >2/3 of voting power signing)"
