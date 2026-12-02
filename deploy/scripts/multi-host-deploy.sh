@@ -82,15 +82,42 @@ wait_status() {
   return 1
 }
 
+# The ABCI socket is what CometBFT handshakes with first: it blocks on that
+# connection before it opens its RPC port. Verify the ABCI apps are listening
+# BEFORE blaming CometBFT, otherwise a dead app looks like a stalled node.
+port_listening() {
+  ss -ltn 2>/dev/null | awk 'NR>1 {print $4}' | grep -qE "[:.]$1\$"
+}
+
+log "waiting for ABCI sockets (each instance on its own port)"
+ABCI_FAILED=0
+for ((i = 1; i <= COUNT; i++)); do
+  # shellcheck disable=SC1090
+  source "$instances_base/v$i/instance.env"
+  for ((w = 0; w < 40; w++)); do
+    port_listening "$LIDEX_ABCI_PORT" && break
+    sleep 0.25
+  done
+  if ! port_listening "$LIDEX_ABCI_PORT"; then
+    ABCI_FAILED=1
+    unit="lidex-abci-mainnet@v$i.service"
+    echo "" >&2
+    echo "--- v$i ABCI socket $LIDEX_ABCI_PORT is NOT listening ($unit: $(systemctl is-active "$unit" 2>/dev/null || echo unknown)) ---" >&2
+    journalctl -u "$unit" -n 30 --no-pager 2>&1 >&2 || true
+  fi
+done
+
+if (( ABCI_FAILED )); then
+  fail "one or more ABCI applications are not listening; CometBFT cannot start consensus without them"
+fi
+log "    all $COUNT ABCI sockets listening"
+
 log "waiting for CometBFT RPC on 127.0.0.1:$RPC_BASE_PORT (from v1 instance.env)"
-wait_status "$RPC_BASE_PORT" 30 || {
-  # Dump every instance, not only inactive ones: a unit can be "active" while
-  # the node is stuck on a config or ABCI error, and that is the case worth
-  # seeing. Report what was actually listening too.
+wait_status "$RPC_BASE_PORT" 40 || {
   echo "" >&2
   echo "--- RPC on 127.0.0.1:$RPC_BASE_PORT did not answer ---" >&2
-  echo "listening ports in range:" >&2
-  ss -ltn 2>/dev/null | awk 'NR>1 {print $4}' | grep -E ':(266[0-9][0-9]|73[0-9][0-9])$' | sort >&2 || echo "  none" >&2
+  echo "listening ports in the consensus/EVM range:" >&2
+  ss -ltn 2>/dev/null | awk 'NR>1 {print $4}' | grep -E ':(266[0-9][0-9]|268[0-9][0-9]|73[0-9][0-9])$' | sort >&2 || echo "  none" >&2
   for ((i = 1; i <= COUNT; i++)); do
     unit="lidex-validator-mainnet@v$i.service"
     echo "" >&2
