@@ -19,7 +19,7 @@ Type=simple
 User=lidex
 Group=lidex
 WorkingDirectory=/workspaces/lidex
-EnvironmentFile=/srv/lidex/%i/instance.env
+EnvironmentFile=/srv/lidex/mainnet/instances/%i/instance.env
 # The executable path MUST be literal: systemd does not expand variables in the
 # ExecStart command position, and ${VAR} there fails with status=203/EXEC.
 ExecStart=/usr/local/bin/cometbft node --home ${LIDEX_COMET_HOME}

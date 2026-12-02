@@ -21,7 +21,7 @@ Type=simple
 User=lidex
 Group=lidex
 WorkingDirectory=/workspaces/lidex
-EnvironmentFile=/srv/lidex/%i/instance.env
+EnvironmentFile=/srv/lidex/mainnet/instances/%i/instance.env
 Environment=LIDEX_ABCI_LISTEN=tcp://127.0.0.1:${LIDEX_ABCI_PORT}
 Environment=LIDEX_COMET_RPC_URL=http://127.0.0.1:${LIDEX_RPC_PORT}
 Environment=LIDEX_GENESIS=/srv/lidex/${LIDEX_NETWORK}/genesis.json

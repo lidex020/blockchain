@@ -274,13 +274,12 @@ LIDEX_P2P_PORT=${p2p_port}
 LIDEX_RPC_PORT=${rpc_port}
 LIDEX_ABCI_PORT=${abci_port}
 LIDEX_EVM_PORT=${evm_port}
-LIDEX_GATEWAY_PORT=${gw_port}
 EOF
   chown lidex:lidex "$env_file"
   chmod 0644 "$env_file"
 
-  printf 'v%-2s p2p=%-6s rpc=%-6s abci=%-6s evm=%-6s gw=%-6s node=%s\n' \
-    "$idx" "$p2p_port" "$rpc_port" "$abci_port" "$evm_port" "$gw_port" "$node_id"
+  printf 'v%-2s p2p=%-6s rpc=%-6s abci=%-6s evm=%-6s node=%s\n' \
+    "$idx" "$p2p_port" "$rpc_port" "$abci_port" "$evm_port" "$node_id"
 done
 
 if [[ "$NODE_ID_DRIFT" == "1" ]]; then
