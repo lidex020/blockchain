@@ -94,6 +94,26 @@ else
 fi
 
 # --------------------------------------------------------------------- peers
+# Read the node id straight from node_key.json.
+#
+# `cometbft show-node-id` is NOT usable here: it creates config.toml when the
+# home has none, which would clobber the CometBFT default file we copy in. And
+# it depends on services being in a particular state. The node id is simply
+# sha256(ed25519 public key)[0:20], which is what CometBFT computes.
+node_id_for() {
+  node -e '
+    const crypto = require("crypto");
+    const fs = require("fs");
+    const key = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+    const b = Buffer.from(key.priv_key.value, "base64");
+    const seed = b.subarray(0, 32);
+    const pkcs8 = Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), seed]);
+    const priv = crypto.createPrivateKey({ key: pkcs8, format: "der", type: "pkcs8" });
+    const spki = crypto.createPublicKey(priv).export({ type: "spki", format: "der" });
+    process.stdout.write(crypto.createHash("sha256").update(spki.subarray(-32)).digest().subarray(0, 20).toString("hex"));
+  ' "$1/config/node_key.json" 2>/dev/null || true
+}
+
 # Build the persistent_peers string from the node ids recorded at provisioning.
 peer_string() {
   local self=$1 out=""
@@ -102,7 +122,7 @@ peer_string() {
     local dir="$instances_base/v$i/cometbft"
     [[ -f "$dir/config/node_key.json" ]] || continue
     local node_id
-    node_id="$(cometbft show-node-id --home "$dir" 2>/dev/null || true)"
+    node_id="$(node_id_for "$dir")"
     [[ -n "$node_id" ]] || continue
     local port=$(( P2P_BASE + i - 1 ))
     # All instances are on one host: reach each other over loopback.
@@ -170,6 +190,7 @@ for idx in "${indices[@]}"; do
 
   # ---- config.toml -------------------------------------------------------
   cfg="$comet_home/config/config.toml"
+  # Recompute peers for every instance now that all node keys exist.
   peers="$(peer_string "$idx")"
 
   # Only set the keys this deployment owns; leave the rest at CometBFT defaults.
@@ -213,7 +234,10 @@ def set_top_key(text, key, value):
 text = set_top_key(text, "proxy_app", f'"tcp://127.0.0.1:{abci}"')
 text = set_key(text, "p2p", "laddr", f'"tcp://127.0.0.1:{p2p}"')
 text = set_key(text, "p2p", "persistent_peers", f'"{peers}"')
-text = set_key(text, "p2p", "addr_book_strict", "true")
+# addr_book_strict refuses routable-looking entries for private/loopback IPs.
+# Peers here are on 127.0.0.1 by design (P2P binds loopback, so the boundary is
+# the host itself), so this must be false or no peer can ever be dialled.
+text = set_key(text, "p2p", "addr_book_strict", "false")
 # Do not gossip private loopback addresses to the network.
 text = set_key(text, "p2p", "pex", "false")
 text = set_key(text, "p2p", "external_address", '""')

@@ -151,12 +151,45 @@ for ((i = 1; i <= COUNT; i++)); do
   fi
 done
 
+# ---- 5. Peer wiring ----------------------------------------------------
+echo ""
+echo "peer wiring"
+for ((i = 1; i <= COUNT; i++)); do
+  cfg="$BASE_DIR/instances/v$i/cometbft/config/config.toml"
+  [[ -f "$cfg" ]] || { bad "v$i: no config.toml"; continue; }
+
+  peers_line="$(grep -E '^[[:space:]]*persistent_peers[[:space:]]*=' "$cfg" | head -n1)"
+  peer_count="$(printf '%s' "$peers_line" | grep -o '@' | wc -l | tr -d ' ')"
+  own_id="$(node -e '
+    const crypto = require("crypto"), fs = require("fs");
+    const b = Buffer.from(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).priv_key.value, "base64");
+    const pkcs8 = Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), b.subarray(0, 32)]);
+    const spki = crypto.createPublicKey(crypto.createPrivateKey({ key: pkcs8, format: "der", type: "pkcs8" }))
+      .export({ type: "spki", format: "der" });
+    process.stdout.write(crypto.createHash("sha256").update(spki.subarray(-32)).digest().subarray(0, 20).toString("hex"));
+  ' "$BASE_DIR/instances/v$i/cometbft/config/node_key.json" 2>/dev/null || true)"
+
+  expected=$((COUNT - 1))
+  if [[ "$peer_count" != "$expected" ]]; then
+    bad "v$i lists $peer_count peers, expected $expected"
+  elif grep -q "$own_id" <<<"$peers_line"; then
+    bad "v$i lists its own node id in persistent_peers"
+  elif ! grep -qE '^[[:space:]]*addr_book_strict[[:space:]]*=[[:space:]]*false' "$cfg"; then
+    # addr_book_strict refuses private/loopback peer addresses, which is exactly
+    # what a single-host peer set looks like.
+    bad "v$i has addr_book_strict enabled; loopback peers will never connect"
+  else
+    ok "v$i has $peer_count peers, no self-reference, addr_book_strict=false"
+  fi
+done
+
 echo ""
 echo "=== $pass passed, $fail failed ==="
 if (( fail > 0 )); then
   echo ""
-  echo "Do not deploy until these are resolved. A genesis that fails the protocol"
-  echo "validator will crash-loop the ABCI app on every start."
+  echo "Do not deploy until these are resolved."
+  echo "A genesis that fails the protocol validator crash-loops the ABCI app;"
+  echo "broken peer wiring leaves the chain stuck at height 0 with no blocks."
   exit 2
 fi
 echo "Ready to deploy."
