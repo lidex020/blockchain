@@ -106,9 +106,54 @@ const records = homes.map((home, index) => {
   // CometBFT's rule for Ed25519: sha256(pubkey)[0:20].
   const cometAddress = crypto.createHash('sha256').update(raw).digest().subarray(0, 20).toString('hex');
 
-  // The node id must be the SHA256 of the node's Ed25519 key, first 20 bytes.
-  const nodePub = Buffer.from(nodeKey.pub_key?.value ?? '', 'base64');
-  const nodeId = crypto.createHash('sha256').update(nodePub).digest().subarray(0, 20).toString('hex');
+  // Node id is sha256(node public key)[0:20].
+  //
+  // CometBFT v0.39 writes node_key.json with ONLY priv_key, whose value is the
+  // 64-byte Ed25519 private key (seed || public key). Reading a non-existent
+  // pub_key and hashing it yields sha256("") = e3b0c442... for every node, so the
+  // derivation must handle the real shapes and refuse anything it cannot expand.
+  const nodeId = deriveNodeId(nodeKey, nodeFile);
+
+  function deriveNodeId(nodeKeyFile, label) {
+    const candidates = [nodeKeyFile?.pub_key, nodeKeyFile?.pubKey].filter(Boolean);
+    for (const candidate of candidates) {
+      const bytes = Buffer.from(candidate.value ?? '', 'base64');
+      if (bytes.length === 32) return hash20(bytes);
+      if (bytes.length === 64) return hash20(bytes.subarray(32));
+    }
+
+    const priv = nodeKeyFile?.priv_key ?? nodeKeyFile?.privKey ?? {};
+    const privBytes = Buffer.from(priv.value ?? '', 'base64');
+    for (const len of [64, 32]) {
+      const seed = privBytes.length === len ? privBytes.subarray(0, 32) : null;
+      if (!seed) continue;
+      try {
+        // Wrap the 32-byte seed in the fixed Ed25519 PKCS#8 header to expand it.
+        const pkcs8 = Buffer.concat([
+          Buffer.from('302e020100300506032b657004220420', 'hex'),
+          seed,
+        ]);
+        const privKey = crypto.createPrivateKey({ key: pkcs8, format: 'der', type: 'pkcs8' });
+        const spki = crypto.createPublicKey(privKey).export({ type: 'spki', format: 'der' });
+        const pub = spki.subarray(spki.length - 32);
+        if (pub.length === 32) return hash20(pub);
+      } catch {
+        /* try the next length */
+      }
+    }
+
+    process.stderr.write(
+      `ERROR: ${label}: cannot derive a node id from this node key. ` +
+        `Expected a 32-byte pub_key, a 64-byte pub_key, or a 32/64-byte priv_key; ` +
+        `got pub_key=${Buffer.from(nodeKeyFile?.pub_key?.value ?? '', 'base64').length} ` +
+        `priv_key=${privBytes.length}. Refusing to emit a guessed node id.\n`
+    );
+    process.exit(2);
+  }
+
+  function hash20(bytes) {
+    return crypto.createHash('sha256').update(bytes).digest().subarray(0, 20).toString('hex');
+  }
 
   // If the key file records an address, it must agree with the derivation.
   if (key.address) {
