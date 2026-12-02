@@ -195,6 +195,18 @@ for (const r of records) {
 NODE
 
 install -m 0644 "$records_tmp" "$OUT"
+
+# Preserve each node key next to its validator key so provisioning installs the
+# exact node identity the record was built from. Without this, `cometbft init`
+# generates fresh node keys and the published node ids stop matching reality.
+ceremony_dir="$(dirname "$OUT")/ceremony"
+install -d -m 0700 "$ceremony_dir"
+idx=0
+for h in "${home_list[@]}"; do
+  idx=$((idx + 1))
+  install -m 0600 "$h/config/node_key.json" "$ceremony_dir/node_key.v$idx.json"
+done
+log "node keys staged in $ceremony_dir (mode 0600, root only)"
 log "ceremony record written to $OUT"
 log "review it, then run:"
 log "  node scripts/comet-genesis.js --genesis $GENESIS --map $OUT \\"

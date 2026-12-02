@@ -71,6 +71,9 @@ command -v cometbft >/dev/null 2>&1 || fail "cometbft not found on PATH"
 [[ -x /usr/local/bin/cometbft ]] || fail "/usr/local/bin/cometbft missing (unit ExecStart is a literal path)"
 
 COMET_GENESIS="$BASE_DIR/comet-genesis.json"
+VALIDATOR_MAP_FILE="$BASE_DIR/comet-validator-map.json"
+NODE_SPEC_FILE="$BASE_DIR/node-spec.json"
+NODE_ID_DRIFT=0
 [[ -f "$COMET_GENESIS" ]] || fail "missing $COMET_GENESIS (run scripts/comet-genesis.js first)"
 
 CHAIN_ID="$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).chain_id)' "$COMET_GENESIS")"
@@ -145,6 +148,15 @@ for idx in "${indices[@]}"; do
     warn "v$idx: no $ceremony_key; keeping the locally generated validator key. Install the ceremony key before this validator joins the approved set."
   fi
 
+  # The node key is the instance's P2P identity. It must be the key that the
+  # published validator map and node spec were built from, otherwise the signed
+  # identity record disagrees with the running node. `cometbft init` generates a
+  # fresh one, so install the ceremony key over it.
+  ceremony_node_key="$BASE_DIR/ceremony/node_key.v$idx.json"
+  if [[ -f "$ceremony_node_key" ]]; then
+    install -o lidex -g lidex -m 0600 "$ceremony_node_key" "$comet_home/config/node_key.json"
+  fi
+
   # ---- genesis -----------------------------------------------------------
   install -o lidex -g lidex -m 0644 "$COMET_GENESIS" "$comet_home/config/genesis.json"
 
@@ -205,6 +217,48 @@ PY
 
   node_id="$(cometbft show-node-id --home "$comet_home")"
 
+  # ---- identity check ----------------------------------------------------
+  # The consensus address and node id on disk must be the ones recorded in the
+  # approved validator map. A silent mismatch here would leave a validator that
+  # looks healthy but is not the identity the network was configured with.
+  expected_comet=""
+  expected_node=""
+  if [[ -f "$VALIDATOR_MAP_FILE" ]]; then
+    expected_comet="$(node -e '
+      const m=require(process.argv[1]);
+      const i=Number(process.argv[2]);
+      const v=(m.validators||[])[i-1];
+      if(!v) process.exit(3);
+      const c=require("crypto");
+      const b=Buffer.from(v.publicKey.replace(/^0x/,""),"hex");
+      process.stdout.write(c.createHash("sha256").update(b).digest().subarray(0,20).toString("hex"));
+    ' "$VALIDATOR_MAP_FILE" "$idx" 2>/dev/null || true)"
+    expected_node="$(node -e '
+      const m=require(process.argv[1]);
+      const i=Number(process.argv[2]);
+      const s=m.validators||[];
+      const v=s[i-1];
+      if(!v||!v.node_id) process.exit(3);
+      process.stdout.write(v.node_id);
+    ' "$NODE_SPEC_FILE" "$idx" 2>/dev/null || true)"
+  fi
+
+  actual_comet="$(node -e '
+    const k=require(process.argv[1]);
+    const c=require("crypto");
+    const b=Buffer.from(k.pub_key.value,"base64");
+    process.stdout.write(c.createHash("sha256").update(b).digest().subarray(0,20).toString("hex"));
+  ' "$comet_home/config/priv_validator_key.json")"
+
+  if [[ -n "$expected_comet" && "$expected_comet" != "$actual_comet" ]]; then
+    fail "v$idx: consensus key mismatch. On disk ${actual_comet}, approved map ${expected_comet}. Refusing to provision a validator that is not the approved identity."
+  fi
+  if [[ -n "$expected_node" && "$expected_node" != "$node_id" ]]; then
+    warn "v$idx: node id ${node_id} differs from the recorded ${expected_node}."
+    warn "     Install $ceremony_node_key and re-run, or regenerate the map and node spec from this node key."
+    NODE_ID_DRIFT=1
+  fi
+
   # Single source of truth for ports. The systemd units consume this file, so
   # ports are never duplicated in shell and unit definitions.
   env_file="$inst/instance.env"
@@ -228,6 +282,12 @@ EOF
   printf 'v%-2s p2p=%-6s rpc=%-6s abci=%-6s evm=%-6s gw=%-6s node=%s\n' \
     "$idx" "$p2p_port" "$rpc_port" "$abci_port" "$evm_port" "$gw_port" "$node_id"
 done
+
+if [[ "$NODE_ID_DRIFT" == "1" ]]; then
+  warn "One or more node ids differ from the recorded node spec (see above)."
+  warn "Install the ceremony node keys from $BASE_DIR/ceremony and re-run, or regenerate the map."
+  exit 3
+fi
 
 log "Ports are loopback-only. Consensus transport stays private."
 log "Next: sudo ./deploy/scripts/multi-host-deploy.sh --network $NETWORK --validators $COUNT --base-dir $BASE_DIR"
