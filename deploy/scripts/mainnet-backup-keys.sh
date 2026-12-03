@@ -175,11 +175,25 @@ if ! printf '%s' "$PASSPHRASE" \
 fi
 
 log "wrote $OUT"
-printf '    files   %s\n' "${#paths[@]}"
 printf '    size    %s\n' "$(du -h "$OUT" | cut -f1)"
 printf '    sha256  %s\n' "$(sha256sum "$OUT" | cut -d' ' -f1)"
+
+# List what is ACTUALLY in the archive, not the arguments handed to tar: the
+# ceremony directory is passed as a directory, so the four consensus keys only
+# appear in a recursive listing. This is the record the operator keeps.
+tar -tf "$tmp/payload.tar" | grep -v '/$' > "$tmp/actual" || true
+printf '    files   %s\n' "$(wc -l < "$tmp/actual" | tr -d ' ')"
 printf '    contents\n'
-for p in "${paths[@]}"; do printf '      %s\n' "$p"; done
+while IFS= read -r f; do printf '      %s\n' "$f"; done < "$tmp/actual"
+
+printf '\n    consensus keys present\n'
+for i in 1 2 3 4; do
+  if grep -q "ceremony/priv_validator_key\.v$i\.json$" "$tmp/actual"; then
+    printf '      v%s  present\n' "$i"
+  else
+    printf '      v%s  MISSING\n' "$i"
+  fi
+done
 
 cat <<'EOF'
 
