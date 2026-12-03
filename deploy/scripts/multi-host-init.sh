@@ -93,6 +93,27 @@ else
   for ((i = 1; i <= COUNT; i++)); do indices+=("$i"); done
 fi
 
+# ------------------------------------------------------------- public origins
+# Empty for networks with no public endpoints: src/node.js treats an empty value
+# as "not configured" and falls back to deriving the URL from the request.
+case "$NETWORK" in
+  mainnet)
+    PUBLIC_RPC_URL="${PUBLIC_RPC_URL:-https://rpc.lidex.tech}"
+    PUBLIC_WS_URL="${PUBLIC_WS_URL:-wss://ws.lidex.tech/ws}"
+    PUBLIC_EXPLORER_URL="${PUBLIC_EXPLORER_URL:-https://explorer.lidex.tech}"
+    ;;
+  testnet)
+    PUBLIC_RPC_URL="${PUBLIC_RPC_URL:-https://testnet-rpc.lidex.tech}"
+    PUBLIC_WS_URL="${PUBLIC_WS_URL:-wss://testnet-rpc.lidex.tech/ws}"
+    PUBLIC_EXPLORER_URL="${PUBLIC_EXPLORER_URL:-https://testnet.lidex.tech}"
+    ;;
+  *)
+    PUBLIC_RPC_URL=""
+    PUBLIC_WS_URL=""
+    PUBLIC_EXPLORER_URL=""
+    ;;
+esac
+
 # --------------------------------------------------------------------- peers
 # Read the node id straight from node_key.json.
 #
@@ -325,6 +346,13 @@ LIDEX_P2P_PORT=${p2p_port}
 LIDEX_RPC_PORT=${rpc_port}
 LIDEX_ABCI_PORT=${abci_port}
 LIDEX_EVM_PORT=${evm_port}
+# Public origins advertised in /network.json. src/node.js validates these
+# against the network's domain and refuses a mismatched host, so they are only
+# written for the network they belong to. A browser loading the explorer over
+# https must be told https RPC URLs, or it will refuse them as mixed content.
+LIDEX_PUBLIC_RPC_URL=${PUBLIC_RPC_URL}
+LIDEX_PUBLIC_WS_URL=${PUBLIC_WS_URL}
+LIDEX_EXPLORER_URL=${PUBLIC_EXPLORER_URL}
 EOF
   chown lidex:lidex "$env_file"
   chmod 0644 "$env_file"

@@ -307,6 +307,41 @@ the wrong chain.
 sockets (2680x) and the per-instance EVM ports (7300-7303) stay bound to
 127.0.0.1. Only nginx holds 80/443.
 
+## Serving the explorer
+
+`explorer.lidex.tech` is served from `/srv/lidex/mainnet/explorer` with
+`try_files /index.html =503`, so an empty directory answers 503. Install the
+frontend with:
+
+```bash
+sudo ./deploy/scripts/mainnet-deploy-explorer.sh
+```
+
+It copies `web/` into that directory and replaces `contract-abis.json` with the
+document the running node serves, so the studio's ABIs match the deployed
+contracts instead of a possibly stale checkout. It refuses to run unless the
+chain answers on the EVM port and the on-disk genesis agrees with the live chain,
+because installing a frontend against the wrong chain is worse than not
+installing one.
+
+**`/network.json` is not written to disk.** nginx proxies that path to the
+gateway, so the chain id, RPC URLs and system contract addresses always come from
+the running node. A static copy would drift silently the moment contracts change.
+
+That proxy is why `instance.env` carries public origins:
+
+```
+LIDEX_PUBLIC_RPC_URL=https://rpc.lidex.tech
+LIDEX_PUBLIC_WS_URL=wss://ws.lidex.tech/ws
+LIDEX_EXPLORER_URL=https://explorer.lidex.tech
+```
+
+Without them the node derives URLs from the incoming request, and behind the
+gateway that yields the wrong scheme — the page would be told `http://` RPC URLs
+and the browser would block them as mixed content. `LIDEX_PUBLIC_WS_URL` must be
+`wss://` with path `/ws`; `src/node.js` rejects anything else and the ABCI app
+will not start.
+
 ## Scaling to separate hosts
 
 The instance layout is portable. To move validator *N* to its own machine:

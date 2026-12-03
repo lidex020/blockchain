@@ -94,7 +94,15 @@ function createGateway({ backend, corsOrigins = [], rateLimitPerMinute = 1200, m
 
   function proxyHttp(req, res) {
     const target = new URL(req.url, backendUrl);
-    const headers = { ...req.headers, host: backendUrl.host, 'x-forwarded-proto': 'http', 'x-forwarded-for': req.socket.remoteAddress ?? '' };
+    // Honour the protocol nginx observed. Hardcoding "http" makes the backend
+    // believe every request arrived over plain HTTP, so /network.json would
+    // advertise http:// URLs to a page loaded over https, which browsers block.
+    const headers = {
+      ...req.headers,
+      host: backendUrl.host,
+      'x-forwarded-proto': req.headers['x-forwarded-proto'] ?? 'http',
+      'x-forwarded-for': req.socket.remoteAddress ?? '',
+    };
     delete headers['content-length'];
     const upstream = http.request(
       {
@@ -184,7 +192,15 @@ function createGateway({ backend, corsOrigins = [], rateLimitPerMinute = 1200, m
   });
 
   function proxyBuffered(req, res, body) {
-    const headers = { ...req.headers, host: backendUrl.host, 'x-forwarded-proto': 'http', 'x-forwarded-for': req.socket.remoteAddress ?? '' };
+    // Honour the protocol nginx observed. Hardcoding "http" makes the backend
+    // believe every request arrived over plain HTTP, so /network.json would
+    // advertise http:// URLs to a page loaded over https, which browsers block.
+    const headers = {
+      ...req.headers,
+      host: backendUrl.host,
+      'x-forwarded-proto': req.headers['x-forwarded-proto'] ?? 'http',
+      'x-forwarded-for': req.socket.remoteAddress ?? '',
+    };
     headers['content-length'] = String(body.length);
     const upstream = http.request(
       {
