@@ -3,14 +3,17 @@
 # Single public-facing process for Mainnet. Forwards ONLY the public surface
 # to the loopback ABCI RPC backend and fails closed for everything else.
 #
-# PREPARATION ONLY. Not activated until mainnet-deploy.sh is run with
-# explicit authorization.
+# The backend is the ABCI process for one instance of the single-host Mainnet
+# set (lidex-abci-mainnet@v1). EVM JSON-RPC lives on that process's --rpc-port,
+# so it inherits the chain state of the validator it fronts; there is no
+# separate node to address. Requires= targets the templated unit instance
+# directly, because unit dependencies on a template do not resolve.
 
 [Unit]
 Description=LIDEX public API gateway (Mainnet)
-After=network.target lidex-abci-mainnet.service
+After=network.target lidex-abci-mainnet@v1.service
 Wants=network.target
-Requires=lidex-abci-mainnet.service
+Requires=lidex-abci-mainnet@v1.service
 
 [Service]
 Type=simple
@@ -20,7 +23,7 @@ WorkingDirectory=/workspaces/lidex
 Environment=LIDEX_NETWORK=mainnet
 Environment=LIDEX_GATEWAY_PORT=8081
 Environment=LIDEX_GATEWAY_HOST=127.0.0.1
-Environment=LIDEX_GATEWAY_BACKEND=http://127.0.0.1:7301
+Environment=LIDEX_GATEWAY_BACKEND=http://127.0.0.1:7300
 # Allowed browser origins (operator-provided: lidex.tech subdomains).
 Environment=LIDEX_CORS_ORIGINS=https://lidex.tech,https://explorer.lidex.tech,https://rpc.lidex.tech,https://ws.lidex.tech
 Environment=LIDEX_GATEWAY_RATE_LIMIT=1200

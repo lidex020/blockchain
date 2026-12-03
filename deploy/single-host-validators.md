@@ -221,6 +221,42 @@ journalctl -u lidex-validator-mainnet@mainnet-v1.service -f
 journalctl -u lidex-abci-mainnet@mainnet-v1.service -f
 ```
 
+## Exposing the public endpoints
+
+The chain produces blocks with nothing reachable from outside; every nginx
+enablement map ships at `0`, so the public hostnames answer `503`. Turning them
+on is a separate, reversible step.
+
+```bash
+sudo ./deploy/scripts/mainnet-public-endpoints.sh --enable
+sudo ./deploy/scripts/mainnet-public-endpoints.sh --status
+sudo ./deploy/scripts/mainnet-public-endpoints.sh --disable
+```
+
+`--enable` refuses to run unless the chain is actually producing blocks and the
+EVM backend reports chain 72122. It starts the gateway, proves the gateway
+blocks `/p2p` and `/metrics`, then flips the maps. If `nginx -t` rejects the
+enabled config it reverts the maps before exiting, so a failed attempt cannot
+leave a broken configuration behind. `--disable` restores the shipped file
+byte-for-byte, and closes the maps before stopping the gateway so no client sees
+a `502` mid-shutdown.
+
+The gateway is the only process that faces the internet. `/p2p/*`, `/metrics`
+and every path other than `POST /`, `GET /network.json`, `GET /health` and the
+`/ws` upgrade return `403`/`404`. It proxies to the EVM RPC of the v1 ABCI
+process on loopback, so the public API reads the same chain state as the
+validator it fronts.
+
+**Prerequisites this script does not manage.** DNS `A` records for `rpc`, `ws`,
+`api` and `explorer` subdomains, and a TLS certificate covering them. Both are
+in `deploy/dns-tls.md`. Without them the config is correct but nothing answers
+on 443, and the verification step has to be run from outside the host, since
+loopback cannot prove public reachability.
+
+**What is not exposed.** CometBFT P2P (2660x), CometBFT RPC (2670x), the ABCI
+sockets (2680x) and the per-instance EVM ports (7300-7303) stay bound to
+127.0.0.1. Only nginx holds 80/443.
+
 ## Scaling to separate hosts
 
 The instance layout is portable. To move validator *N* to its own machine:
