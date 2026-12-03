@@ -52,16 +52,23 @@ CHAIN_ID="$(curl -fsS --max-time 5 -X POST -H 'content-type: application/json' \
   | sed -n 's/.*"result":"\(0x[0-9a-fA-F]*\)".*/\1/p' | head -n1 || true)"
 
 if [[ -z "$CHAIN_ID" ]]; then
-  fail "no JSON-RPC answer on 127.0.0.1:$PORT; start the chain first"
+  warn "no JSON-RPC answer on 127.0.0.1:$PORT"
+  warn "installing the frontend anyway: its data is fetched by the browser at"
+  warn "request time, and the checked-in ABIs will be used. Re-run once the"
+  warn "chain is answering to refresh the ABIs from the node."
+  CHAIN_ID=""
 fi
-DECIMAL_CHAIN="$(printf '%d' "$CHAIN_ID" 2>/dev/null || true)"
-[[ -n "$DECIMAL_CHAIN" ]] || fail "unreadable chain id: $CHAIN_ID"
-ok "chain $DECIMAL_CHAIN ($CHAIN_ID) is answering on $PORT"
+DECIMAL_CHAIN=""
+if [[ -n "$CHAIN_ID" ]]; then
+  DECIMAL_CHAIN="$(printf '%d' "$CHAIN_ID" 2>/dev/null || true)"
+  [[ -n "$DECIMAL_CHAIN" ]] || fail "unreadable chain id: $CHAIN_ID"
+  ok "chain $DECIMAL_CHAIN ($CHAIN_ID) is answering on $PORT"
+fi
 
 # A genesis on disk that disagrees with the live node means one of them is
 # stale, and the explorer would show contracts nobody is using.
 GENESIS="$BASE_DIR/genesis.json"
-if [[ -f "$GENESIS" ]]; then
+if [[ -f "$GENESIS" && -n "$DECIMAL_CHAIN" ]]; then
   GENESIS_CHAIN="$(node -e 'process.stdout.write(String(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).chain_id))' "$GENESIS" 2>/dev/null || true)"
   if [[ -n "$GENESIS_CHAIN" && "$GENESIS_CHAIN" != "$DECIMAL_CHAIN" ]]; then
     fail "genesis says chain $GENESIS_CHAIN but the node reports $DECIMAL_CHAIN"
@@ -86,7 +93,8 @@ ok "installed $copied file(s)"
 # The studio needs the ABIs. The node serves them from its compiled artifacts,
 # so ask the node rather than trusting the checkout's copy.
 log "fetching contract ABIs from the node"
-ABIS="$(curl -fsS --max-time 5 "http://127.0.0.1:$PORT/contract-abis.json" 2>/dev/null || true)"
+ABIS=""
+[[ -n "$DECIMAL_CHAIN" ]] && ABIS="$(curl -fsS --max-time 5 "http://127.0.0.1:$PORT/contract-abis.json" 2>/dev/null || true)"
 if [[ -z "$ABIS" ]]; then
   warn "node did not serve /contract-abis.json; keeping the checked-in ABIs"
 else

@@ -89,16 +89,31 @@ port_listening() {
   ss -ltn 2>/dev/null | awk 'NR>1 {print $4}' | grep -qE "[:.]$1\$"
 }
 
-log "waiting for ABCI sockets (each instance on its own port)"
+# The ABCI app replays chain state before it binds its socket, and that cost
+# grows with the chain. At ~64k blocks it took 6-8 minutes; a 10 second budget
+# reported "socket not listening" while the process was healthy and working.
+# The wait is now generous and prints progress, so a slow start is visibly slow
+# rather than indistinguishable from a dead app.
+ABCI_WAIT_SECONDS="${ABCI_WAIT_SECONDS:-900}"
+
+log "waiting for ABCI sockets, up to $((ABCI_WAIT_SECONDS / 60)) min per instance"
+log "    (each app replays chain state first; this grows with chain height)"
 ABCI_FAILED=0
 for ((i = 1; i <= COUNT; i++)); do
   # shellcheck disable=SC1090
   source "$instances_base/v$i/instance.env"
-  for ((w = 0; w < 40; w++)); do
+  waited=0
+  while (( waited < ABCI_WAIT_SECONDS )); do
     port_listening "$LIDEX_ABCI_PORT" && break
-    sleep 0.25
+    sleep 1
+    waited=$((waited + 1))
+    if (( waited % 60 == 0 )); then
+      printf '    v%s still replaying (%ss)...\n' "$i" "$waited"
+    fi
   done
-  if ! port_listening "$LIDEX_ABCI_PORT"; then
+  if port_listening "$LIDEX_ABCI_PORT"; then
+    printf '    v%s listening after %ss\n' "$i" "$waited"
+  else
     ABCI_FAILED=1
     unit="lidex-abci-mainnet@v$i.service"
     echo "" >&2

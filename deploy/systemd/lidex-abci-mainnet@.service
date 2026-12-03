@@ -23,6 +23,12 @@ User=lidex
 Group=lidex
 WorkingDirectory=/workspaces/lidex
 EnvironmentFile=/srv/lidex/mainnet/instances/%i/instance.env
+# Bound the V8 heap. Left unbounded, node sizes its heap from total system RAM
+# and four instances on one host will happily grow until the kernel OOM killer
+# picks them off one at a time -- which is what happened here, three instances
+# killed at different times of day, each reporting a ~1.8G peak. A cap turns
+# "killed by the kernel with no diagnostics" into a visible JS heap error.
+Environment=NODE_OPTIONS=--max-old-space-size=768
 # Mainnet has no faucet.
 Environment=LIDEX_FAUCET_KEY=
 ExecStart=/usr/bin/node /workspaces/lidex/src/abci/serve.js \
