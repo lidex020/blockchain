@@ -22,6 +22,7 @@ set -euo pipefail
 NETWORK="mainnet"
 EMAIL=""
 STAGING=""
+FORCE_RENEWAL=""
 NGINX_CONF_DIR="/etc/nginx/conf.d"
 WEBROOT="/var/www/letsencrypt"
 DOMAINS=(explorer.lidex.tech rpc.lidex.tech ws.lidex.tech api.lidex.tech)
@@ -37,6 +38,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --email)   EMAIL="$2"; shift 2 ;;
     --staging) STAGING="--staging"; shift ;;
+    --force-renewal) FORCE_RENEWAL="--force-renewal"; shift ;;
     --network) NETWORK="$2"; shift 2 ;;
     -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) fail "unknown argument: $1" ;;
@@ -140,6 +142,22 @@ certbot_args=(certonly --webroot -w "$WEBROOT" --cert-name "$CERT_NAME"
 [[ -n "$STAGING" ]] && certbot_args+=("$STAGING")
 for d in "${DOMAINS[@]}"; do certbot_args+=(-d "$d"); done
 
+RENEWAL_CONF="/etc/letsencrypt/renewal/$CERT_NAME.conf"
+if [[ -f "$RENEWAL_CONF" ]]; then
+  current_server="$(sed -n 's/^server *= *//p' "$RENEWAL_CONF" | head -n1)"
+  if [[ -z "$STAGING" && "$current_server" == *"acme-staging"* ]]; then
+    # An existing staging certificate is not due for renewal, so without this
+    # certbot would decline to act and leave an untrusted cert in place.
+    warn "existing certificate was issued by the STAGING CA; forcing renewal"
+    certbot_args+=(--force-renewal)
+  elif [[ -n "$FORCE_RENEWAL" ]]; then
+    certbot_args+=("$FORCE_RENEWAL")
+  elif [[ -n "$STAGING" && "$current_server" != *"acme-staging"* ]]; then
+    warn "existing certificate is a PRODUCTION cert; --staging will not replace it"
+    certbot_args+=(--force-renewal)
+  fi
+fi
+
 if ! certbot "${certbot_args[@]}"; then
   warn "certbot failed; nginx is left running on the bootstrap config"
   warn "your existing config is at: $BACKUP_DIR"
@@ -173,7 +191,8 @@ openssl x509 -in "/etc/letsencrypt/live/$CERT_NAME/fullchain.pem" -noout -subjec
 printf '    names        %s\n' "$(openssl x509 -in "/etc/letsencrypt/live/$CERT_NAME/fullchain.pem" -noout -text 2>/dev/null \
   | sed -n '/X509v3 Subject Alternative Name/{n;s/^ *//;p}' | tr -d ' ')"
 echo ""
-echo "    Renewal is automatic via certbot.timer:  systemctl list-timers | grep certbot"
+echo "    issuer       $(openssl x509 -in "/etc/letsencrypt/live/$CERT_NAME/fullchain.pem" -noout -issuer 2>/dev/null | sed 's/^issuer=//')
+    Renewal is automatic via certbot.timer:  systemctl list-timers | grep certbot"
 echo "    Config backup for this run:              $BACKUP_DIR"
 echo ""
 echo "    Next: open the endpoints with"
