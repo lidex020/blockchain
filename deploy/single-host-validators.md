@@ -342,6 +342,39 @@ and the browser would block them as mixed content. `LIDEX_PUBLIC_WS_URL` must be
 `wss://` with path `/ws`; `src/node.js` rejects anything else and the ABCI app
 will not start.
 
+## Host memory and swap
+
+Four ABCI applications on one host each replay the whole chain on start, and
+resident memory per instance grows with chain height. Two consequences:
+
+**Restarts get slower as the chain grows.** Replay is not incremental: at ~64k
+blocks an instance took 11 minutes to go from "chain ready" to binding its ABCI
+socket, with the process pegged near 40% CPU the whole time. `multi-host-deploy.sh`
+waits up to 900s per instance and prints progress, so this reads as slow rather
+than hung. Do not restart all four at once unless you can afford that window; the
+chain halts while fewer than three of four are signing.
+
+**A host with no swap kills processes instead of slowing down.** Three instances
+were killed by the kernel OOM killer on one day, at different times, each at a
+~1.8G peak. With no swap there is nothing to page out, so the kernel shoots the
+largest process. Add a cushion:
+
+```bash
+sudo ./deploy/scripts/mainnet-add-swap.sh --size 4G
+```
+
+It also sets `vm.swappiness=10`, so the kernel prefers reclaiming page cache over
+swapping live validator memory, and persists both across reboot.
+
+The ABCI unit caps the V8 heap at 2048 MB (`--max-old-space-size`). The cap is a
+safety valve that turns a silent kernel kill into a visible JS error, not a
+working limit: **768 MB was tried first and the app aborted with "Ineffective
+mark-compacts near heap limit" before it could bind its socket**, which presents
+as a hang rather than a crash. Any cap must sit above the real replay working
+set. With four instances, 4 × 2048 MB exceeds physical RAM, so the cap will not
+save you from genuine over-subscription — that needs more RAM or fewer validators
+per host.
+
 ## Scaling to separate hosts
 
 The instance layout is portable. To move validator *N* to its own machine:
