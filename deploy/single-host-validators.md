@@ -247,11 +247,61 @@ and every path other than `POST /`, `GET /network.json`, `GET /health` and the
 process on loopback, so the public API reads the same chain state as the
 validator it fronts.
 
-**Prerequisites this script does not manage.** DNS `A` records for `rpc`, `ws`,
-`api` and `explorer` subdomains, and a TLS certificate covering them. Both are
-in `deploy/dns-tls.md`. Without them the config is correct but nothing answers
-on 443, and the verification step has to be run from outside the host, since
-loopback cannot prove public reachability.
+### Prerequisites: DNS and TLS
+
+Neither is managed by the enablement script. Both are required before the
+endpoints answer on 443.
+
+**DNS.** Four `A` records, each pointing at this host:
+
+| Host | Serves |
+|---|---|
+| `rpc.lidex.tech` | JSON-RPC |
+| `ws.lidex.tech` | WebSocket |
+| `api.lidex.tech` | REST gateway, `/health`, `/network.json` |
+| `explorer.lidex.tech` | explorer static app |
+
+The apex `lidex.tech` is deliberately **not** among them. It is served by an
+external host for the public website, so an HTTP-01 challenge for the apex would
+be answered by that host, not this one, and validation would fail. The
+certificate therefore covers the four subdomains only; the website's own TLS is
+that host's responsibility. `https://lidex.tech` remains in the CORS map so the
+website can call these APIs from a browser.
+
+**TLS.** One command issues the certificate and installs the config:
+
+```bash
+sudo ./deploy/scripts/mainnet-tls-issue.sh --email <address>
+```
+
+It exists because certbot and the full config need each other: certbot needs a
+working nginx to answer the challenge on port 80, and `lidex-mainnet.conf`
+cannot load until the certificate it references exists. It breaks that loop in a
+fixed order, and moves `sites-enabled/default` aside first, since two
+`default_server` blocks on `:80` is a hard nginx error.
+
+Run it once with `--staging` to exercise the whole flow without consuming the
+production rate limit, then again without. The second run detects the staging CA
+in `/etc/letsencrypt/renewal/` and forces renewal; without that, certbot would
+see a valid certificate that is not due for replacement and leave the untrusted
+staging one in place, so the endpoints would come up with a certificate browsers
+reject. The output prints the issuer, which is how to tell the two apart: a real
+certificate names `Let's Encrypt` and a short code such as `YE2` or `R11`, while
+a staging one contains `STAGING`.
+
+Certificate paths are fixed at `/etc/letsencrypt/live/lidex.tech/`, which is the
+certificate *label*, not a claim that the apex is covered.
+
+**Verify from outside the host.** Loopback cannot prove public reachability:
+
+```bash
+curl -s -X POST https://rpc.lidex.tech/ -H 'content-type: application/json' \
+  -d '{\"jsonrpc\":\"2.0\",\"method\":\"eth_chainId\",\"params\":[],\"id\":1}'
+```
+
+Expect `{"result":"0x119ba"}`. 72122 in hex is `0x119ba`; comparing chain ids as
+decoded numbers rather than hex strings avoids mistaking a correct backend for
+the wrong chain.
 
 **What is not exposed.** CometBFT P2P (2660x), CometBFT RPC (2670x), the ABCI
 sockets (2680x) and the per-instance EVM ports (7300-7303) stay bound to
