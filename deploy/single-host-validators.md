@@ -152,6 +152,47 @@ sudo ./deploy/scripts/multi-host-stop.sh --network mainnet --validators 4
 
 Services stop in reverse order. Chain data, keys and genesis are never touched.
 
+## Backing up the validator keys
+
+The four consensus keys under `/srv/lidex/mainnet/ceremony/` are the validator
+set for chain 72122. The genesis names exactly those keys, so they cannot be
+regenerated: losing them means the chain can never produce another block. Treat
+this backup as part of running the network, not as routine housekeeping.
+
+```bash
+sudo ./deploy/scripts/mainnet-backup-keys.sh --out /root/lidex-mainnet-keys-$(date +%Y%m%d).tar.enc
+```
+
+The archive is encrypted with AES-256-CBC and PBKDF2 at 200,000 iterations, and
+is written mode 0600. It therefore survives being stored somewhere you do not
+fully trust, which matters because the passphrase and the archive belong in
+*different* places -- keeping them together gains nothing over leaving the keys
+unprotected on the VPS.
+
+Verify an archive at any time, including on a machine that is not the validator
+host:
+
+```bash
+sudo ./deploy/scripts/mainnet-backup-keys.sh --verify <archive>
+```
+
+It decrypts, reports the sha256, and asserts that all four consensus keys and the
+genesis set are present. A backup that has never been decrypted is not a backup.
+
+What is deliberately **not** in the archive: `priv_validator_state.json` and all
+chain data. That state file records the last height and round signed, which is
+live signing state rather than identity. Restoring a stale copy can make a
+validator refuse to sign -- the exact failure this backup is meant to survive.
+A replacement host therefore needs its instances re-provisioned with
+`multi-host-init.sh` after the identity material is restored.
+
+**Outstanding risk while only one copy exists.** An archive that lives on the
+same disk as the keys it protects does not survive disk loss, host loss, or a
+corrupted filesystem. Until a second copy is stored off this host, losing
+`/srv/lidex/mainnet` means chain 72122 stops permanently. Because the archive is
+encrypted, any storage is acceptable for it -- a private repository, cloud
+storage, or another host -- as long as the passphrase is kept separately.
+
 ## Operating the validator set
 
 **Check chain health**
