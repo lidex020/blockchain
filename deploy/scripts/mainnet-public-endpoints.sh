@@ -194,11 +194,25 @@ ok "EVM backend answering on $BACKEND_PORT"
 BACKEND_PROBE="$(curl -fsS --max-time 5 -X POST -H 'content-type: application/json' \
   -d '{"jsonrpc":"2.0","method":"eth_chainId","params":[],"id":1}' \
   "http://127.0.0.1:$BACKEND_PORT/" 2>/dev/null || true)"
-if [[ "$BACKEND_PROBE" != *"0xf3e59"* && "$BACKEND_PROBE" != *"72122"* ]]; then
-  # 0xf3e59 is 72122 in hex; a mismatch means the backend is a different chain.
-  fail "backend did not return chain 72122 for eth_chainId: ${BACKEND_PROBE:-no response}"
+
+# Compare the chain id NUMERICALLY. eth_chainId returns hex, and hardcoding a
+# hex literal is how this check was wrong once already: a stale fixture value
+# (999001 = 0xf3e59) rejected a correct backend. Parse whatever hex comes back
+# and compare it to the chain id taken from the genesis.
+backend_chain="$(node -e '
+  let raw = "";
+  try { raw = JSON.parse(process.argv[1] ?? "").result ?? ""; } catch { process.exit(1); }
+  if (!/^0x[0-9a-fA-F]+$/.test(raw)) process.exit(1);
+  process.stdout.write(String(parseInt(raw, 16)));
+' "$BACKEND_PROBE" 2>/dev/null || true)"
+
+if [[ -z "$backend_chain" ]]; then
+  fail "backend did not answer eth_chainId with a hex chain id: ${BACKEND_PROBE:-no response}"
 fi
-ok "backend reports chain 72122"
+if [[ "$backend_chain" != "$CHAIN_ID" ]]; then
+  fail "backend reports chain $backend_chain, genesis says $CHAIN_ID; refusing to expose the wrong chain"
+fi
+ok "backend reports chain $CHAIN_ID ($(printf '0x%x' "$CHAIN_ID"))"
 
 # The gateway unit depends on the v1 ABCI instance. A missing unit makes
 # systemd refuse to start the gateway with an unhelpful "Unit not found", so
@@ -266,7 +280,7 @@ echo ""
 echo "    Verify from OUTSIDE this host, since loopback cannot prove 443 works:"
 echo "      curl -s -X POST https://rpc.lidex.tech/ -H 'content-type: application/json' \\"
 echo "        -d '{\"jsonrpc\":\"2.0\",\"method\":\"eth_chainId\",\"id\":1}'"
-echo "    Expect {\"result\":\"0xf3e59\"} (72122)."
+echo "    Expect {\"result\":\"$(printf '0x%x' "$CHAIN_ID")\"} ($CHAIN_ID)."
 echo ""
 echo "    DNS and TLS are prerequisites this script does not manage: deploy/dns-tls.md"
 echo "    Undo at any time with: $0 --disable"
