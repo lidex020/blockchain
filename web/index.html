@@ -1901,12 +1901,23 @@ async function viewAccount(view) {
     } catch (err) { toast(esc(err.shortMessage || err.reason || err.message || String(err)), 'bad'); }
   });
   const faucetBtn = document.getElementById('f_btn');
-  if (faucetBtn) faucetBtn.onclick = async () => {
+  // Must be wrapped: busy() starts the task, so passing it the call directly
+  // would claim from the faucet on every render instead of on click.
+  if (faucetBtn) faucetBtn.onclick = () => busy(faucetBtn, 'Requesting…', async () => {
+    const to = requireAddress(
+      App.accounts?.length ? App.accounts[0] : document.getElementById('s_to').value,
+      'Faucet recipient',
+    );
     try {
-      const r = await rpc('fs_faucet', [App.accounts[0]]);
+      const r = await rpc('fs_faucet', [to]);
       toast('Faucet queued ' + fmtLdx(r.amount, 0) + ' LDX · ' + short(r.hash, 6), 'good');
-    } catch (err) { toast(esc(err.message), 'bad'); }
-  };
+      route();
+    } catch (err) {
+      // The node refusing a claim is a normal outcome (already claimed this
+      // window, budget spent), not a page failure — say what happened.
+      toast(esc(err.error?.message || err.message || String(err)), 'bad');
+    }
+  });
   wireCopyables(view);
 }
 
