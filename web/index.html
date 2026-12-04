@@ -812,6 +812,9 @@ const normAddress = (value) => {
   return v;
 };
 const ago = (ms) => {
+  // A missing timestamp is not a 1970 block. new Date(undefined).getTime() is
+  // NaN, and Math.round(NaN) formats as "NaN" rather than failing visibly.
+  if (!Number.isFinite(ms)) return 'time unavailable';
   const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
   if (s < 60) return `${s}s ago`;
   if (s < 3600) return `${Math.round(s / 60)}m ago`;
@@ -1174,12 +1177,22 @@ async function viewBlocks(view, pageArg = '0') {
   const head = await rpc('eth_blockNumber');
   const page = parsePageOffset(pageArg);
   const headHeight = Number(BigInt(head));
-  const from = Math.max(0, headHeight - page * 25 - 24);
-  const blocks = await rpc('fs_blocks', [{ from, count: Math.min(25, headHeight + 1) }]);
+  // fs_blocks returns the window [from, from + count - 1], newest first. The
+  // newest page therefore has to contain the head: page 0 is
+  // [head - 24, head], page 1 is [head - 49, head - 25], and so on. The
+  // previous version asked for a window that ended at head - page * 25, so the
+  // newest block was never on screen.
+  const high = Math.max(0, headHeight - page * 25);
+  const low = Math.max(0, high - 24);
+  const count = high - low + 1;
+  const blocks = await rpc('fs_blocks', [{ from: low, count }]);
+  const inPage = blocks
+    .filter((block) => block.height >= low && block.height <= high)
+    .sort((a, b) => b.height - a.height);
   view.innerHTML = `
     <div class="scan-heading"><div><div class="eyebrow">Ledger</div><h1>Blocks</h1><p>Browse recent blocks produced by Lidex validators.</p></div></div>
-    <div class="card">${blocksTable(blocks.filter((block) => block.height <= headHeight - page * 25))}</div>
-    ${pagination('blocks-page', page, blocks.length === 25 && from > 0)}`;
+    <div class="card">${blocksTable(inPage)}</div>
+    ${pagination('blocks-page', page, low > 0)}`;
 }
 
 async function viewBlock(view, height) {
