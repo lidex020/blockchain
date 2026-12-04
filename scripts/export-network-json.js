@@ -126,7 +126,13 @@ function main(argv = process.argv.slice(2)) {
     currency: { name: COIN.name, symbol: COIN.ticker, decimals: COIN.decimals },
     explorerUrl,
     contracts: genesis.system_contracts ?? {},
-    faucet: genesis.faucet ?? { enabled: false },
+    // Publish only what a client can act on. A disabled faucet contributes
+    // nothing but a key file path and an address a client might try to fund:
+    // on Mainnet that address is not in the allocation and holds no coin, so
+    // the detail is misleading rather than merely redundant.
+    faucet: genesis.faucet?.enabled
+      ? { enabled: true, address: genesis.faucet.address, amount: genesis.faucet.amount, cooldown_ms: genesis.faucet.cooldown_ms }
+      : { enabled: false },
     minGasPrice: String(genesis.protocol?.min_gas_price ?? 1000000000),
   };
 
