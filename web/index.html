@@ -75,6 +75,8 @@
     border: 1px solid var(--line); background: var(--panel); white-space: nowrap;
   }
   .net-pill.live { color: var(--good); border-color: rgba(72, 213, 151, .35); }
+  /* A connected wallet that is on another chain: readable, but cannot transact. */
+  .btn.warn-btn { border-color: rgba(255, 193, 92, .55); color: rgb(255, 205, 120); }
   .net-pill.down { color: var(--bad); border-color: rgba(255, 107, 129, .35); }
   main { position: relative; z-index: 1; width: 100%; padding: 30px clamp(16px, 2.5vw, 40px) 60px; margin: 0 auto; }
   .scan-search { margin-bottom: 24px; padding: 22px clamp(18px, 3vw, 36px); border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(110deg, rgba(32, 168, 91, .14), rgba(255, 255, 255, .025)); }
@@ -1119,14 +1121,46 @@ async function connectWallet() {
 function renderWalletButton() {
   const btn = document.getElementById('connectBtn');
   btn.textContent = App.accounts?.length ? short(App.accounts[0], 5) : 'Connect wallet';
+  // A connected wallet on the wrong chain can read the explorer but cannot
+  // transact, so the header says so instead of failing at the first signature.
+  if (!App.accounts?.length) return;
+  walletChainId().then((id) => {
+    const wrong = id && id !== expectedChainIdHex();
+    btn.classList.toggle('warn-btn', Boolean(wrong));
+    btn.title = wrong
+      ? `This wallet is on chain ${parseInt(id, 16)}, not ${App.net?.chainId}. Click to switch to LIDEX.`
+      : '';
+  }).catch(() => {});
 }
 async function signer() {
   if (!App.wallet || !App.accounts?.length) throw new Error('Connect a wallet first.');
   const walletProvider = App.wallet.getWalletProvider();
   if (!walletProvider) throw new Error('The connected wallet provider is unavailable. Reconnect your wallet.');
+  // Sign on the chain this page is reading. A wallet left on another network
+  // signs a transaction for the wrong chain: the node rejects it (and the user
+  // sees a wall of hex) or, worse, it is valid on a different chain entirely.
+  // Checking here turns that into one prompt that fixes it.
+  await ensureWalletChain();
   const { ethers } = await ensureEthers();
   const provider = new ethers.BrowserProvider(walletProvider, Number(App.net.chainId));
   return provider.getSigner(App.accounts[0]);
+}
+
+/**
+ * Make sure whichever wallet is connected is on LIDEX before anything is
+ * signed. Uses the injected provider when there is one (the common case, and the
+ * only case a wallet can be switched in-place) and otherwise trusts the
+ * connector, which manages its own chain selection.
+ */
+async function ensureWalletChain() {
+  if (!hasInjectedWallet()) return;
+  const result = await addOrSwitchLidex({ silent: true });
+  if (!result.ok) {
+    throw new Error(
+      result.message
+      || `This wallet is not on chain ${App.net.chainId}. Switch it to LIDEX and try again.`,
+    );
+  }
 }
 let ethersPromise = null;
 // Served from this origin, not a CDN: a third-party script host that is blocked
@@ -1170,6 +1204,290 @@ function ensureEthers() {
     document.head.append(s);
   });
   return ethersPromise;
+}
+
+/* ------------------------------------------------------- wallet: the chain */
+/*
+ * Adding and switching chains is the one wallet operation that must work even
+ * when the AppKit bundle cannot load: a visitor whose wallet is not configured
+ * for LIDEX has no way to send anything, and asking them to type six fields into
+ * their wallet is where adoption stops.
+ *
+ * EIP-3085 (wallet_addEthereumChain) and EIP-3326 (wallet_switchEthereumChain)
+ * are implemented directly against window.ethereum. That covers MetaMask,
+ * Trust Wallet, Coinbase Wallet, Rabby, Frame and every other injected provider,
+ * with no SDK and no third-party script.
+ *
+ * Every field is read from the descriptor this node served, which in turn reads
+ * the running chain. Nothing here is a typed-in constant: a testnet profile, a
+ * renamed network or a changed explorer URL flows through automatically.
+ */
+const EIP1193_ERROR = {
+  USER_REJECTED: 4001,
+  UNAVAILABLE: 4900,
+  UNRECOGNIZED_CHAIN: 4902,
+};
+
+/** The injected provider, or null in a browser with no wallet installed. */
+const injectedProvider = () => {
+  const eth = window.ethereum;
+  if (!eth) return null;
+  // A page with several wallets installed gets an array; the first is the one
+  // the browser's own wallet picker would have used.
+  if (Array.isArray(eth.providers) && eth.providers.length) {
+    return eth.providers.find((p) => p.isMetaMask) || eth.providers[0];
+  }
+  return eth;
+};
+
+/** True when a wallet is present and speaks EIP-1193. */
+const hasInjectedWallet = () => {
+  const eth = injectedProvider();
+  return Boolean(eth && typeof eth.request === 'function');
+};
+
+/**
+ * Build the EIP-3085 payload for the wallet_addEthereumChain call.
+ *
+ * The hex chain id is the field wallets compare against before they even look at
+ * the rest; sending a decimal string makes MetaMask add a *different* chain.
+ * Every other value comes from /network.json, which the node derives from the
+ * live chain and its resolved public URLs.
+ */
+const walletChainParams = () => {
+  const net = App.net;
+  if (!net || !net.chainId || !/^\d+$/.test(String(net.chainId))) {
+    throw new Error('The node has not reported a chain id yet, so a wallet cannot be configured.');
+  }
+  const chainId = BigInt(net.chainId);
+  const hexChainId = `0x${chainId.toString(16)}`;
+  const rpcUrl = net.rpcUrl || (net.rpcUrls && net.rpcUrls[0]);
+  const explorerUrl = net.explorerUrl || (net.blockExplorerUrls && net.blockExplorerUrls[0]) || `${location.origin}/`;
+  if (!rpcUrl) throw new Error('The node has not reported an RPC URL, so a wallet cannot be pointed at it.');
+  const currency = net.nativeCurrency || net.currency || {};
+  if (!currency.symbol || currency.decimals === undefined) {
+    throw new Error('The node has not reported the native currency, so a wallet cannot be configured.');
+  }
+  return {
+    chainId: hexChainId,
+    chainName: net.chainName || 'Lidex Blockchain',
+    nativeCurrency: {
+      name: currency.name || currency.symbol,
+      symbol: currency.symbol,
+      decimals: Number(currency.decimals),
+    },
+    rpcUrls: [rpcUrl],
+    // A wallet shows this as "block explorer" on every transaction. Without it
+    // the transaction history is a dead end.
+    blockExplorerUrls: [explorerUrl],
+  };
+};
+
+/** The chain id this page expects, as a hex quantity, for comparing to a wallet. */
+const expectedChainIdHex = () => `0x${BigInt(App.net.chainId).toString(16)}`;
+
+/** Ask the wallet which chain it is on, tolerating wallets that do not answer. */
+const walletChainId = async () => {
+  const eth = injectedProvider();
+  if (!eth) return null;
+  try {
+    const id = await eth.request({ method: 'eth_chainId' });
+    return id ? String(id).toLowerCase() : null;
+  } catch (err) {
+    console.warn('the wallet did not report its chain:', err && err.message);
+    return null;
+  }
+};
+
+/**
+ * EIP-3326: ask the wallet to switch to LIDEX.
+ *
+ * Returns {ok:true} when the wallet is already on the chain or switched to it,
+ * {ok:false, reason:'unrecognized'} when the chain is not configured (the caller
+ * then adds it), and {ok:false, reason:'rejected' | 'error'} otherwise.
+ */
+async function switchToLidexNetwork({ silent = false } = {}) {
+  const eth = injectedProvider();
+  if (!eth) return { ok: false, reason: 'no-wallet' };
+  const wanted = expectedChainIdHex();
+  const current = await walletChainId();
+  if (current === wanted) return { ok: true, alreadyOn: true };
+  try {
+    await eth.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: wanted }] });
+    return { ok: true };
+  } catch (err) {
+    const code = err && (err.code ?? err.data?.originalError?.code);
+    // 4902 is the specified answer for "I do not have this chain". Some wallets
+    // report it as -32603 with the number buried in the message, so match both.
+    const unrecognized = code === EIP1193_ERROR.UNRECOGNIZED_CHAIN
+      || /unrecognized chain|not added|unknown chain/i.test(String(err?.message ?? ''));
+    if (unrecognized) return { ok: false, reason: 'unrecognized' };
+    if (code === EIP1193_ERROR.USER_REJECTED) return { ok: false, reason: 'rejected' };
+    if (!silent) console.warn('wallet_switchEthereumChain failed:', err);
+    return { ok: false, reason: 'error', error: err };
+  }
+}
+
+/**
+ * EIP-3085: add LIDEX to the wallet.
+ *
+ * A wallet that already knows the chain rejects the call; that is not a failure
+ * of this page, and the caller retries the switch instead.
+ */
+async function addLidexNetwork() {
+  const eth = injectedProvider();
+  if (!eth) return { ok: false, reason: 'no-wallet' };
+  let params;
+  try {
+    params = walletChainParams();
+  } catch (err) {
+    return { ok: false, reason: 'no-descriptor', error: err };
+  }
+  try {
+    await eth.request({ method: 'wallet_addEthereumChain', params: [params] });
+    return { ok: true };
+  } catch (err) {
+    const code = err && (err.code ?? err.data?.originalError?.code);
+    if (code === EIP1193_ERROR.USER_REJECTED) return { ok: false, reason: 'rejected' };
+    // "Already added" arrives as an error from wallets that reject duplicates.
+    if (/already|exists|duplicate/i.test(String(err?.message ?? ''))) {
+      return { ok: false, reason: 'already-added' };
+    }
+    return { ok: false, reason: 'error', error: err };
+  }
+}
+
+/**
+ * One-click: switch if the wallet knows LIDEX, otherwise add it, then switch.
+ *
+ * This is exactly what a user means by "add this network to my wallet", and it
+ * is idempotent: pressed twice on a wallet that is already configured it only
+ * reports that the wallet is on LIDEX.
+ */
+async function addOrSwitchLidex({ silent = false } = {}) {
+  const eth = injectedProvider();
+  if (!eth) {
+    return {
+      ok: false,
+      reason: 'no-wallet',
+      message: 'No browser wallet found. Install MetaMask, Trust Wallet, Coinbase Wallet or any EIP-1193 wallet, then reload this page.',
+    };
+  }
+  let wanted;
+  try {
+    wanted = expectedChainIdHex();
+  } catch {
+    return { ok: false, reason: 'no-descriptor', message: 'The node has not reported a chain id yet. Retry in a moment.' };
+  }
+  const current = await walletChainId();
+  if (current === wanted) {
+    return { ok: true, alreadyOn: true, message: 'This wallet is already on LIDEX.' };
+  }
+
+  const switched = await switchToLidexNetwork({ silent });
+  if (switched.ok) return { ok: true, message: 'Switched this wallet to LIDEX.' };
+  if (switched.reason === 'rejected') {
+    return { ok: false, reason: 'rejected', message: 'The wallet declined the switch. Approve it to use LIDEX.' };
+  }
+  if (switched.reason === 'unrecognized') {
+    const added = await addLidexNetwork();
+    if (added.ok) {
+      const again = await switchToLidexNetwork({ silent });
+      if (again.ok) return { ok: true, message: 'LIDEX added to this wallet and selected.' };
+      if (again.reason === 'rejected') {
+        return { ok: false, reason: 'rejected', message: 'LIDEX is now in the wallet, but the switch was declined. Select it from the wallet network list.' };
+      }
+    }
+    if (added.reason === 'rejected') {
+      return { ok: false, reason: 'rejected', message: 'The wallet declined to add LIDEX.' };
+    }
+    if (added.reason === 'already-added') {
+      // The wallet has it but refused to switch: say what the user has to do.
+      return { ok: false, reason: 'manual', message: 'The wallet already has LIDEX but did not switch. Select LIDEX in the wallet network list.' };
+    }
+  }
+  const detail = switched.error?.message || '';
+  return {
+    ok: false,
+    reason: 'error',
+    message: `The wallet could not be switched to LIDEX${detail ? `: ${String(detail).slice(0, 140)}` : '.'}`,
+  };
+}
+
+/** The fields a person can copy into a wallet that has no one-click path. */
+const manualChainFields = () => {
+  let params;
+  try {
+    params = walletChainParams();
+  } catch {
+    return null;
+  }
+  return [
+    ['Network name', params.chainName],
+    ['RPC URL', params.rpcUrls[0]],
+    ['Chain ID', BigInt(params.chainId).toString()],
+    ['Currency symbol', params.nativeCurrency.symbol],
+    ['Block explorer', params.blockExplorerUrls[0]],
+  ];
+};
+
+/** A block of copyable network settings, used wherever the action is offered. */
+function networkSettingsCard(extra = '') {
+  const fields = manualChainFields();
+  const rows = fields
+    ? fields.map(([label, value]) => `<div class="community-command"><span>${esc(label)}</span><code>${esc(value)}</code></div>`).join('')
+    : '<p class="tiny muted">The node has not reported its network settings yet. Reload once it is reachable.</p>';
+  return `<div class="card" style="margin-top:16px">
+    <h3>Add LIDEX to a wallet</h3>
+    <p class="tiny muted">Both buttons use the settings the live chain reports: chain ${esc(App.net?.chainId ?? '—')},
+      ${esc(App.net?.currency?.symbol ?? 'LDX')}, ${esc(String(App.net?.currency?.decimals ?? 18))} decimals.
+      ${
+        hasInjectedWallet()
+          ? 'This browser has an EVM wallet, so either button works in one step.'
+          : 'No EVM wallet is installed in this browser. Install one, or copy these settings into the wallet app on your phone.'
+      }</p>
+    <div class="row" style="margin-top:12px;gap:10px;flex-wrap:wrap">
+      <button class="btn" id="walletSwitchBtn" type="button">Switch to LIDEX</button>
+      <button class="btn ghost" id="walletAddBtn" type="button">Add LIDEX network</button>
+    </div>
+    <div class="stack" style="margin-top:14px">${rows}</div>
+    ${extra}
+  </div>`;
+}
+
+/** Wire the two buttons after their markup is in the document. */
+function wireNetworkButtons() {
+  const addBtn = document.getElementById('walletAddBtn');
+  const switchBtn = document.getElementById('walletSwitchBtn');
+  if (!addBtn || !switchBtn) return;
+  const run = (button, label, task) => () => busy(button, label, async () => {
+    const result = await task();
+    if (!result) return;
+    if (result.ok) toast(esc(result.message), 'good');
+    else toast(esc(result.message || 'The wallet could not be configured.'), 'bad');
+    // The page's own wallet layer keys off the chain, so refresh what it shows.
+    if (result.ok) renderWalletButton();
+  });
+  switchBtn.onclick = run(switchBtn, 'Switching…', () => addOrSwitchLidex());
+  addBtn.onclick = run(addBtn, 'Adding…', async () => {
+    const added = await addLidexNetwork();
+    if (added.ok) {
+      const switched = await switchToLidexNetwork();
+      return switched.ok
+        ? { ok: true, message: 'LIDEX added to this wallet and selected.' }
+        : { ok: true, message: 'LIDEX added to this wallet. Select it in the wallet network list.' };
+    }
+    if (added.reason === 'no-wallet') return { ok: false, message: 'No browser wallet found. Copy the settings below into your wallet app.' };
+    if (added.reason === 'rejected') return { ok: false, message: 'The wallet declined to add LIDEX.' };
+    if (added.reason === 'no-descriptor') return { ok: false, message: added.error?.message || 'The node has not reported its network settings yet.' };
+    if (added.reason === 'already-added') {
+      const switched = await switchToLidexNetwork();
+      return switched.ok
+        ? { ok: true, message: 'LIDEX was already in this wallet and is now selected.' }
+        : { ok: false, message: 'LIDEX is already in this wallet. Select it in the wallet network list.' };
+    }
+    return { ok: false, message: `The wallet could not add LIDEX${added.error?.message ? `: ${String(added.error.message).slice(0, 140)}` : '.'}` };
+  });
 }
 
 /* ----------------------------------------------------------------- network */
@@ -1225,7 +1543,9 @@ async function viewNetwork(view) {
       <div class="row between"><h3>Latest transactions</h3><a class="tiny" href="#/transactions">View all →</a></div>
       ${txTable(recentTransactions, receipts)}
     </div>
-  </div>`;
+  </div>
+  ${networkSettingsCard()}`;
+  wireNetworkButtons();
 }
 const card = (label, value, sub) => `<div class="card"><div class="stat-label">${esc(label)}</div><div class="stat-value num">${value}</div><div class="stat-sub">${sub ?? ''}</div></div>`;
 
@@ -1857,7 +2177,9 @@ async function viewAccount(view) {
     view.innerHTML = `<div class="eyebrow">Wallet</div><h1>Connect to act</h1>
       <p class="lede">This tab reads your account and lets you move LDX, bond to a validator, or create assets.</p>
       <div class="card"><button class="btn" onclick="document.getElementById('connectBtn').click()">Connect wallet</button>
-      <p class="tiny muted" style="margin-top:12px">No browser wallet? The same operations are available from the CLI: <span class="mono">node src/cli.js transfer --to 0x… --amount 5</span></p></div>`;
+      <p class="tiny muted" style="margin-top:12px">No browser wallet? The same operations are available from the CLI: <span class="mono">node src/cli.js transfer --to 0x… --amount 5</span></p></div>
+      ${networkSettingsCard()}`;
+    wireNetworkButtons();
     return;
   }
   const [bal, nonce, code, supply] = await Promise.all([

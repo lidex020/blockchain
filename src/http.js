@@ -17,6 +17,7 @@
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
+const { buildNetworkDescriptor } = require('./network-descriptor');
 const express = require('express');
 const cors = require('cors');
 const { WebSocketServer } = require('ws');
@@ -28,6 +29,39 @@ const log = createLogger('http');
 
 function normalizeAddr(a) {
   return String(a).toLowerCase();
+}
+
+/**
+ * The descriptor for this chain, resolved against the request that asked for it.
+ *
+ * The shape itself lives in src/network-descriptor.js so the static export and the
+ * Chainlist generator cannot drift from what a wallet is told here.
+ */
+function networkDescriptor(host, req) {
+  // `req.protocol` honours x-forwarded-proto (trust proxy is 'loopback'), so a
+  // request that crossed nginx and the gateway reports https. The host is
+  // x-forwarded-host when a proxy rewrote Host to a private address.
+  const publicHost = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
+  const origin = publicHost ? `${req.protocol}://${publicHost}` : '';
+  return buildNetworkDescriptor({
+    chainId: host.chain.chainId,
+    chainName: CHAIN.displayName,
+    rpcUrl: host.publicUrls.rpc ?? origin,
+    wsUrl: host.publicUrls.ws ?? `${origin.replace(/^http/, 'ws')}/ws`,
+    // This file is served either by the node itself, by the gateway, or proxied
+    // by nginx on the explorer host. A request that arrives without an explicit
+    // public explorer origin is therefore answered by the explorer host itself.
+    // Falling back to the RPC host would point wallets at a POST-only endpoint.
+    explorerUrl: host.publicUrls.explorer ?? `${origin}/`,
+    currency: { name: COIN.name, symbol: COIN.ticker, decimals: COIN.decimals },
+    contracts: host.chain.genesis.system_contracts ?? {},
+    faucet: host.genesis.faucet ?? { enabled: false },
+    // read from the running chain, not from the compiled-in default, so a
+    // network that raised its fee floor at genesis reports the right number
+    minGasPrice: host.chain.params.minGasPrice ?? FEES.minGasPrice,
+    slip44: CHAIN.slip44,
+    shortName: CHAIN.name,
+  });
 }
 
 function createHttpServer(host) {
@@ -135,21 +169,7 @@ function createHttpServer(host) {
   const webDir = path.resolve(__dirname, '..', 'web');
   app.get('/', (req, res) => res.sendFile(path.join(webDir, 'index.html')));
   app.get('/network.json', (req, res) =>
-    res.json({
-      chainName: CHAIN.displayName,
-      chainId: String(host.chain.chainId),
-      networkId: Number(host.chain.chainId),
-      rpcUrl: host.publicUrls.rpc ?? `${req.protocol}://${req.get('host')}`,
-      wsUrl: host.publicUrls.ws ?? `${req.protocol === 'https' ? 'wss' : 'ws'}://${req.get('host')}/ws`,
-      // shaped for wallet_addEthereumChain: `symbol` is the field a wallet reads
-      currency: { name: COIN.name, symbol: COIN.ticker, decimals: COIN.decimals },
-      explorerUrl: host.publicUrls.explorer ?? `${req.protocol}://${req.get('host')}/`,
-      contracts: host.chain.genesis.system_contracts ?? {},
-      faucet: host.genesis.faucet ?? { enabled: false },
-      // read from the running chain, not from the compiled-in default, so a
-      // network that raised its fee floor at genesis reports the right number
-      minGasPrice: BigInt(host.chain.params.minGasPrice ?? FEES.minGasPrice).toString(),
-    })
+    res.json(networkDescriptor(host, req))
   );
   app.get('/contract-abis.json', (req, res, next) => {
     let compiled;
@@ -244,4 +264,4 @@ function attachWebSocket(host, wss) {  wss.on('connection', (socket) => {
   if (ping.unref) ping.unref();
 }
 
-module.exports = { createHttpServer, attachWebSocket };
+module.exports = { createHttpServer, attachWebSocket, networkDescriptor };

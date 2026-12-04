@@ -451,19 +451,89 @@ async function run(suite) {
       }
     });
 
-    await suite.test('wallet_addEthereumChain metadata is derivable from the node itself', async () => {
+    await suite.test('the wallet-network descriptor satisfies EIP-3085 and EIP-3326', async () => {
       const descriptor = await (await fetch(url.replace(/\/$/, '') + '/network.json')).json();
+      // EIP-3085 fields, in the types the spec (and MetaMask) require.
       const cfg = {
-        chainId: '0x' + BigInt(descriptor.chainId).toString(16),
+        chainId: descriptor.hexChainId,
         chainName: descriptor.chainName,
-        nativeCurrency: descriptor.currency,
-        rpcUrls: [descriptor.rpcUrl],
-        blockExplorerUrls: [descriptor.explorerUrl],
+        nativeCurrency: descriptor.nativeCurrency,
+        rpcUrls: descriptor.rpcUrls,
+        blockExplorerUrls: descriptor.blockExplorerUrls,
       };
-      assertEqual(cfg.chainId, '0x' + BigInt(chainId).toString(16), 'chain id hex');
+      assertEqual(cfg.chainId, '0x' + BigInt(chainId).toString(16), 'chainId must be a hex quantity');
+      assert(/^0x[0-9a-f]+$/.test(cfg.chainId), 'chainId is not 0x-prefixed hex');
+      assertEqual(BigInt(cfg.chainId), BigInt(descriptor.chainId), 'hex and decimal chain ids disagree');
+      assertEqual(descriptor.caip2, `eip155:${chainId}`, 'CAIP-2 identifier');
+      assertEqual(cfg.chainName, 'Lidex Blockchain', 'chainName');
       assertEqual(cfg.nativeCurrency.symbol, 'LDX', 'nativeCurrency.symbol is the field a wallet reads');
-      assert(cfg.rpcUrls[0].startsWith('http'), 'rpc url');
-      assert(cfg.blockExplorerUrls[0].startsWith('http'), 'explorer url');
+      assertEqual(cfg.nativeCurrency.name, 'Lidex Coin', 'nativeCurrency.name');
+      assertEqual(cfg.nativeCurrency.decimals, 18, 'nativeCurrency.decimals must be a JSON number');
+      assert(Array.isArray(cfg.rpcUrls) && cfg.rpcUrls.every((u) => /^https?:\/\//.test(u)), 'rpcUrls');
+      assert(Array.isArray(cfg.blockExplorerUrls) && cfg.blockExplorerUrls.every((u) => /^https?:\/\//.test(u)), 'blockExplorerUrls');
+      assertEqual(descriptor.explorerUrl, cfg.blockExplorerUrls[0], 'explorer url is reported once');
+      assert(descriptor.features.some((f) => f.name === 'EIP1559'), 'a wallet needs EIP-1559 advertised or it will not price a fee');
+      // EIP-3326 carries only the chain id; it must be the same value.
+      assertEqual(descriptor.hexChainId, cfg.chainId, 'wallet_switchEthereumChain uses the same chain id');
+    });
+
+    await suite.test('the shipped static descriptor has the same shape as the one the node serves', async () => {
+      // A static host has no node, so web/network.json is served instead. A
+      // wallet reading that file must be told exactly the same thing, or adding
+      // the network from the static site configures a different chain.
+      const served = await (await fetch(url.replace(/\/$/, '') + '/network.json')).json();
+      const shipped = JSON.parse(fs.readFileSync(path.join(ROOT, 'web', 'network.json'), 'utf8'));
+      const keys = ['chainName', 'hexChainId', 'caip2', 'slip44', 'shortName', 'features'];
+      for (const key of keys) {
+        assert(shipped[key] !== undefined, `web/network.json is missing ${key}`);
+      }
+      assertEqual(shipped.caip2, `eip155:${shipped.chainId}`, 'static descriptor CAIP-2 identifier');
+      assert(/^0x[0-9a-f]+$/.test(shipped.hexChainId), 'static descriptor hex chain id');
+      assertEqual(BigInt(shipped.hexChainId), BigInt(shipped.chainId), 'static descriptor hex/decimal chain id');
+      assertEqual(shipped.nativeCurrency.symbol, 'LDX', 'static descriptor currency');
+      assertEqual(shipped.nativeCurrency.decimals, 18, 'static descriptor decimals');
+      assertEqual(shipped.blockExplorerUrls[0], shipped.explorerUrl, 'static descriptor explorer');
+      assert(Array.isArray(shipped.rpcUrls) && shipped.rpcUrls[0] === shipped.rpcUrl, 'static descriptor rpc');
+      // The two descriptors describe one chain, not two.
+      for (const key of ['chainName', 'shortName']) {
+        assertEqual(shipped[key], served[key], `static and served ${key} disagree`);
+      }
+      assertEqual(shipped.nativeCurrency.symbol, served.nativeCurrency.symbol, 'static and served currency disagree');
+      assertEqual(shipped.features.map((f) => f.name).join(','), served.features.map((f) => f.name).join(','),
+        'static and served features disagree');
+    });
+
+    await suite.test('a Chainlist entry is generated from the descriptor, and refuses a broken one', () => {
+      const { buildNetworkDescriptor } = require('../src/network-descriptor');
+      const { execFileSync } = require('child_process');
+      const os = require('os');
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lidex-chainlist-'));
+      const descriptor = buildNetworkDescriptor({
+        chainId: 72122n,
+        chainName: 'Lidex Blockchain',
+        rpcUrl: 'https://rpc.lidex.tech',
+        wsUrl: 'wss://ws.lidex.tech/ws',
+        explorerUrl: 'https://explorer.lidex.tech',
+        currency: { name: 'Lidex Coin', symbol: 'LDX', decimals: 18 },
+        shortName: 'lidex',
+      });
+      const src = path.join(dir, 'network.json');
+      fs.writeFileSync(src, JSON.stringify(descriptor));
+      const out = path.join(dir, 'out');
+      execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'export-chainlist-entry.js'), '--network-json', src, '--out-dir', out], { encoding: 'utf8' });
+      const entry = JSON.parse(fs.readFileSync(path.join(out, 'eip155-72122.json'), 'utf8'));
+      assertEqual(entry.chainId, 72122, 'chain id');
+      assertEqual(entry.rpc[0], 'https://rpc.lidex.tech', 'rpc');
+      assertEqual(entry.explorers[0].standard, 'EIP3091', 'explorer standard');
+      assertEqual(entry.faucets.length, 0, 'mainnet publishes no faucet');
+      // An http RPC is refused: a directory must not hand wallets plaintext.
+      const bad = path.join(dir, 'bad.json');
+      fs.writeFileSync(bad, JSON.stringify({ ...descriptor, rpcUrls: ['http://rpc.lidex.tech'] }));
+      let refused = false;
+      try {
+        execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'export-chainlist-entry.js'), '--network-json', bad, '--out-dir', path.join(dir, 'bad-out')], { encoding: 'utf8', stdio: 'pipe' });
+      } catch { refused = true; }
+      assert(refused, 'an http-only RPC must be refused');
     });
 
     await suite.test('WebSocket subscriptions stream new heads', async () => {

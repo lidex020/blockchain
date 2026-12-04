@@ -1,0 +1,22 @@
+{
+  "repository": "ethereum-lists/chains",
+  "chainId": 72122,
+  "files": {
+    "entry": ".chainlist/eip155-72122.json"
+  },
+  "destinations": {
+    "entry": "_data/chains/eip155-72122.json"
+  },
+  "checkedBeforeSubmitting": {
+    "rpcAnswers": [
+      "https://rpc.lidex.tech"
+    ],
+    "explorerAnswers": [
+      "https://explorer.lidex.tech"
+    ],
+    "chainIdOnTheWire": "0x119ba"
+  },
+  "blockers": [
+    "no --icon-cid: pin web/lidex-logo.png to IPFS and re-run, or submit without an icon (the repository allows it)"
+  ]
+}

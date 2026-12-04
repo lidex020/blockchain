@@ -245,6 +245,14 @@
       <div class="community-command"><span>RPC</span><code>https://rpc.lidex.tech</code><span>POST JSON-RPC</span></div>
       <div class="community-command"><span>WebSocket</span><code>wss://ws.lidex.tech/ws</code><span>eth_subscribe</span></div>
       <div class="community-command"><span>Health</span><code>https://api.lidex.tech/health</code><span>GET, reports height and sync state</span></div>
+      ${sectionHeading('Add LIDEX to a wallet', 'One-click add and switch follow EIP-3085 and EIP-3326, so any injected EVM wallet can be pointed at LIDEX without the user typing a chain id.')}
+      <div class="community-grid two">
+        <article class="card community-card"><h3>Add or switch in the browser</h3><p class="tiny">Open the explorer and press <b>Add LIDEX network</b> or <b>Switch to LIDEX</b> on the network overview or the wallet tab. The page sends the chain id as the hex quantity a wallet requires, plus the name, currency, RPC and explorer from the live descriptor. If the wallet does not know the chain it is added first, then selected. Works with MetaMask, Trust Wallet, Coinbase Wallet, Rabby, Frame and any injected provider.</p></article>
+        <article class="card community-card"><h3>From a dapp</h3><p class="tiny">Call <span class="mono">wallet_switchEthereumChain</span> with <span class="mono">{ chainId: "0x119ba" }</span>. If it answers <span class="mono">4902</span> the chain is not configured: call <span class="mono">wallet_addEthereumChain</span> once and retry the switch. Never send a decimal chain id — a wallet will add a different chain.</p></article>
+        <article class="card community-card"><h3>Mobile and hardware wallets</h3><p class="tiny">Add the network by hand with the five values below (network name, RPC URL, chain id, symbol, explorer). A directory listing is prepared for Chainlist, so most wallets will eventually offer LIDEX as a one-tap network.</p></article>
+        <article class="card community-card"><h3>Verifying a wallet is on LIDEX</h3><p class="tiny">Call <span class="mono">eth_chainId</span> before signing anything and require <span class="mono">0x119ba</span>. The explorer does this itself: it refuses to build a transaction when the connected wallet reports a different chain.</p></article>
+      </div>
+      <div class="community-command"><span>EIP-3085 payload</span><code>{"chainId":"0x119ba","chainName":"Lidex Blockchain","nativeCurrency":{"name":"Lidex Coin","symbol":"LDX","decimals":18},"rpcUrls":["https://rpc.lidex.tech"],"blockExplorerUrls":["https://explorer.lidex.tech"]}</code></div>
     </section>
     <section class="community-section" id="community-contracts">
       ${sectionHeading('Smart contract development', 'Contract source files are available in the repository. A dedicated Solidity guide and deployment walkthrough are not published yet.')}

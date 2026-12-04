@@ -1,15 +1,47 @@
 {
   "chainName": "Lidex Blockchain",
+  "chain": "LDX",
   "chainId": "72122",
+  "hexChainId": "0x119ba",
+  "caip2": "eip155:72122",
   "networkId": 72122,
+  "slip44": 721,
+  "shortName": "lidex",
   "rpcUrl": "https://rpc.lidex.tech",
+  "rpcUrls": [
+    "https://rpc.lidex.tech"
+  ],
   "wsUrl": "https://ws.lidex.tech",
   "currency": {
     "name": "Lidex Coin",
     "symbol": "LDX",
     "decimals": 18
   },
+  "nativeCurrency": {
+    "name": "Lidex Coin",
+    "symbol": "LDX",
+    "decimals": 18
+  },
+  "explorers": [
+    {
+      "name": "Lidex Explorer",
+      "url": "https://explorer.lidex.tech",
+      "standard": "EIP3091"
+    }
+  ],
   "explorerUrl": "https://explorer.lidex.tech",
+  "blockExplorerUrls": [
+    "https://explorer.lidex.tech"
+  ],
+  "infoURL": "https://lidex.tech/",
+  "features": [
+    {
+      "name": "EIP155"
+    },
+    {
+      "name": "EIP1559"
+    }
+  ],
   "contracts": {
     "asset_registry": "0xc817e79Af44B5907354573031Ac70f6e13fBA55b",
     "erc20_factory": "0x23b61180E15B77118D9f042729CD69Fd391f4B89",

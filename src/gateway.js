@@ -102,6 +102,11 @@ function createGateway({ backend, corsOrigins = [], rateLimitPerMinute = 1200, m
       host: backendUrl.host,
       'x-forwarded-proto': req.headers['x-forwarded-proto'] ?? 'http',
       'x-forwarded-for': req.socket.remoteAddress ?? '',
+      // The Host header is rewritten to the private backend address, so the
+      // public host has to survive somewhere: /network.json derives the explorer
+      // origin from the host the request arrived on, and a wallet that was told
+      // to look at http://127.0.0.1:7300 shows the wrong chain.
+      'x-forwarded-host': req.headers['x-forwarded-host'] ?? req.headers.host ?? '',
     };
     delete headers['content-length'];
     const upstream = http.request(
@@ -200,6 +205,7 @@ function createGateway({ backend, corsOrigins = [], rateLimitPerMinute = 1200, m
       host: backendUrl.host,
       'x-forwarded-proto': req.headers['x-forwarded-proto'] ?? 'http',
       'x-forwarded-for': req.socket.remoteAddress ?? '',
+      'x-forwarded-host': req.headers['x-forwarded-host'] ?? req.headers.host ?? '',
     };
     headers['content-length'] = String(body.length);
     const upstream = http.request(

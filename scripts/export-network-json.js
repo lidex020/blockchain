@@ -26,6 +26,7 @@ const path = require('node:path');
 
 const { COIN, CHAIN } = require('../src/constants');
 const { loadGenesis } = require('../src/genesis');
+const { buildNetworkDescriptor } = require('../src/network-descriptor');
 
 function parseArgs(argv) {
   const out = {};
@@ -117,14 +118,16 @@ function main(argv = process.argv.slice(2)) {
     }
   }
 
-  const payload = {
+  // Same builder the node uses, so the file a static host ships and the document
+  // the node serves cannot describe the chain differently. A wallet that reads
+  // one and then the other must be told the same thing.
+  const payload = buildNetworkDescriptor({
+    chainId: genesis.chain_id,
     chainName: CHAIN.displayName,
-    chainId: String(genesis.chain_id),
-    networkId: Number(genesis.chain_id),
     rpcUrl,
     wsUrl,
-    currency: { name: COIN.name, symbol: COIN.ticker, decimals: COIN.decimals },
     explorerUrl,
+    currency: { name: COIN.name, symbol: COIN.ticker, decimals: COIN.decimals },
     contracts: genesis.system_contracts ?? {},
     // Publish only what a client can act on. A disabled faucet contributes
     // nothing but a key file path and an address a client might try to fund:
@@ -133,8 +136,10 @@ function main(argv = process.argv.slice(2)) {
     faucet: genesis.faucet?.enabled
       ? { enabled: true, address: genesis.faucet.address, amount: genesis.faucet.amount, cooldown_ms: genesis.faucet.cooldown_ms }
       : { enabled: false },
-    minGasPrice: String(genesis.protocol?.min_gas_price ?? 1000000000),
-  };
+    minGasPrice: genesis.protocol?.min_gas_price ?? 1000000000,
+    slip44: CHAIN.slip44,
+    shortName: CHAIN.name,
+  });
 
   const text = `${JSON.stringify(payload, null, 2)}\n`;
   if (args.out) {

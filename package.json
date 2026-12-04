@@ -28,7 +28,9 @@
     "bench": "node scripts/benchmark.js",
     "test": "node tests/run.js",
     "acceptance": "node tests/run.js",
-    "demo": "node scripts/demo.js"
+    "demo": "node scripts/demo.js",
+    "export:chainlist": "node scripts/export-chainlist-entry.js",
+    "export:network": "node scripts/export-network-json.js"
   },
   "dependencies": {
     "@ethereumjs/block": "10.1.3",
