@@ -1123,11 +1123,25 @@ async function viewNetwork(view) {
   // Peer count is the only value here that is allowed to be unknown: a single
   // host can legitimately report zero, and a node that will not answer is
   // shown as unknown rather than as a healthy zero.
-  const [status, supply, peerRaw] = await Promise.all([
-    rpc('fs_status'), rpc('fs_supply'),
+  const [status, supply, params, peerRaw] = await Promise.all([
+    rpc('fs_status'), rpc('fs_supply'), rpc('fs_params'),
     rpc('net_peerCount').catch((err) => { console.warn('net_peerCount failed:', err); return null; }),
   ]);
   const peers = peerRaw === null ? null : peerRaw;
+  // fs_status.peers is a list of peer status records, not a count. Formatting
+  // that array as hex rendered "NaN connected peers" on a node that does have
+  // peers.
+  const peerCount = peers === null ? null
+    : /^0x[0-9a-f]+$/i.test(peers) ? parseInt(peers, 16)
+      : Number(peers);
+  // The block interval is consensus configuration: fs_params reports it in
+  // milliseconds. The previous expression divided 1000 by 1.5 and printed the
+  // result as a number of seconds, so the card read "667s" next to a label
+  // claiming a 1-2s design band.
+  const blockTimeMs = Number(params?.consensus?.blockTimeMs ?? 0);
+  const blockTime = blockTimeMs > 0
+    ? (blockTimeMs < 1000 ? `${blockTimeMs}ms` : `${(blockTimeMs / 1000).toFixed(blockTimeMs % 1000 ? 1 : 0)}s`)
+    : 'unavailable';
   const blocks = await rpc('fs_blocks', [{ count: 8 }]);
   const recentBlocks = await Promise.all(blocks.slice(0, 8).map((block) =>
     rpc('eth_getBlockByNumber', [`0x${BigInt(block.height).toString(16)}`, true])
@@ -1143,8 +1157,8 @@ async function viewNetwork(view) {
   </div>
   <div class="scan-overview">
     ${card('Height', fmtNum(status.height), `${fmtNum(status.txCount)} transactions in total`)}
-    ${card('Block time', `${(status.consensus?.metrics ? Math.round(1000 / 1.5) : 0) || '1.5'}s`, 'target interval, ~1–2s design band')}
-    ${card('Validators', fmtNum(status.validators), peers === null ? 'peer count unavailable' : `${fmtNum(parseInt(peers, 16))} connected peers`)}
+    ${card('Block time', blockTime, 'target interval set by consensus')}
+    ${card('Validators', fmtNum(status.validators), peerCount === null ? 'peer count unavailable' : `${fmtNum(peerCount)} connected peers`)}
     ${card('LDX issued', `${fmtLdx(supply.totalIssued, 0)}`, `${fmtLdx(supply.burned, 4)} burned`)}
   </div>
 
@@ -1231,8 +1245,10 @@ async function viewBlock(view, height) {
   wireCopyables(view);
 }
 
-function txTable(txs, receipts) {
-  if (!txs.length) return '<p class="tiny muted">Empty block — the chain still produces a block every interval so staking, vesting and reward rules keep running.</p>';
+function txTable(txs, receipts, emptyMessage) {
+  if (!txs.length) {
+    return `<p class="tiny muted">${emptyMessage ?? 'Empty block — the chain still produces a block every interval so staking, vesting and reward rules keep running.'}</p>`;
+  }
   return `<div class="scan-table-wrap"><table class="list-tight"><thead><tr><th>Tx hash</th><th>Block</th><th>From</th><th>To</th><th>Value</th><th>Gas used</th><th>Status</th></tr></thead><tbody>
   ${txs.map((t, i) => {
     const full = typeof t === 'object';
@@ -1274,7 +1290,10 @@ async function viewTransactions(view, pageArg = '0') {
   const transactions = evmBlocks.flatMap((block) => block?.transactions ?? []).slice(0, 25);
   const receipts = await Promise.all(transactions.map((tx) => rpc('eth_getTransactionReceipt', [tx.hash])));
   view.innerHTML = `<div class="scan-heading"><div><div class="eyebrow">Ledger</div><h1>Transactions</h1><p>Transactions included in recent Lidex blocks.</p></div></div>
-    <div class="card">${txTable(transactions, receipts)}</div>
+    <div class="card">${txTable(transactions, receipts,
+      // This page spans ten blocks, so "empty block" would be wrong when none
+      // of them carried a transaction.
+      `No transactions in blocks ${fmtNum(from)}–${fmtNum(end)}. Blocks are still produced every interval so staking, vesting and reward rules keep running.`)}</div>
     ${pagination('transactions', page, from > 0)}`;
 }
 
@@ -1700,8 +1719,13 @@ async function viewCreate(view) {
       // nothing to someone filling in a form.
       const name = val('f_name').trim();
       if (name.length < 1 || name.length > 64) throw new Error('Name must be between 1 and 64 characters.');
-      const symbol = val('f_symbol').trim().toUpperCase();
-      if (!/^[A-Z0-9]{1,12}$/.test(symbol)) throw new Error('Symbol must be 1 to 12 letters or digits.');
+      // The ERC-1155 form has no symbol field, so validate it only when the
+      // form actually offers one. Requiring it unconditionally made every
+      // multi-token deployment fail with a message about a field that is not
+      // on the page.
+      const symbolField = document.getElementById('f_symbol');
+      const symbol = symbolField ? symbolField.value.trim().toUpperCase() : '';
+      if (symbolField && !/^[A-Z0-9]{1,12}$/.test(symbol)) throw new Error('Symbol must be 1 to 12 letters or digits.');
       const wholeNumber = (raw, label) => {
         const v = String(raw ?? '').trim();
         if (!/^\d+$/.test(v)) throw new Error(`${label} must be a whole number, zero or more.`);
