@@ -229,6 +229,41 @@ async function run(suite) {
       assertEqual(recipientHistory.transactions.find((entry) => entry.hash === hash).value, toBase('7').toString(), 'address history value');
     });
 
+    await suite.test('address lookups accept any conventional casing and reject bad input with -32602', async () => {
+      // The explorer folds input to lowercase before calling; wallets send
+      // checksummed addresses. Both must resolve to the same account, and a
+      // typo must come back as an invalid-params error rather than an internal
+      // exception carrying an ethers message.
+      const lower = alice.address.toLowerCase();
+      const upper = `0x${alice.address.slice(2).toUpperCase()}`;
+      const from = await call(url, 'fs_account', [alice.address]);
+      for (const variant of [lower, upper, `0x${lower.slice(2)}`]) {
+        const got = await call(url, 'fs_account', [variant]);
+        assertEqual(got.address.toLowerCase(), from.address.toLowerCase(), `fs_account resolves ${variant.slice(0, 12)}…`);
+      }
+      // fs_addressTransactions answers with a page, not the account: assert the
+      // casing it was given did not stop it from finding the sender's record.
+      const history = await call(url, 'fs_addressTransactions', [lower, { limit: 1 }]);
+      assertEqual(history.total, '1', 'lowercase history finds the transfer');
+
+      // One letter's case flipped breaks the EIP-55 checksum.
+      const body = alice.address.slice(2);
+      const flipped = `0x${body.slice(0, 1)}${body.slice(1, 2) === body.slice(1, 2).toUpperCase() ? body.slice(1, 2).toLowerCase() : body.slice(1, 2).toUpperCase()}${body.slice(2)}`;
+      const bad = [
+        ['flipped checksum', flipped],
+        ['too short', '0x123'],
+        ['not hex', 'notanaddress'],
+        ['empty', ''],
+      ];
+      for (const [label, value] of bad) {
+        let err = null;
+        try { await call(url, 'fs_account', [value]); } catch (e) { err = e; }
+        assert(err, `${label} must be rejected`);
+        assertEqual(err.rpcCode, -32602, `${label} reports invalid params`);
+        assert(/address/i.test(err.message), `${label} message names the address: ${err.message}`);
+      }
+    });
+
     await suite.test('a replayed transaction is accepted by the pool only once, and never twice', async () => {
       const to = ethers.Wallet.createRandom().address;
       const raw = await alice.signTransaction({ to, value: toBase('1'), gasLimit: 21000n, gasPrice: BigInt(FEES.minGasPrice), nonce: await nonceOf(alice.address), chainId });

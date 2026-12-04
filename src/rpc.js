@@ -25,6 +25,32 @@ class RpcError extends Error {
   }
 }
 
+/**
+ * Validate and normalise an address parameter before it reaches the node.
+ *
+ * Without this, malformed input escapes from ethers as an internal exception
+ * ("invalid address") which handleOne() surfaces as code -32000, and a
+ * mixed-case address with one letter's case flipped fails as "bad address
+ * checksum". Both are the caller's mistake, so they get -32602 and a message
+ * that says what was wrong. Lowercase and all-caps input is accepted (the
+ * checksum only carries meaning on mixed case) and is returned checksummed.
+ */
+function addressParam(value, name = 'address') {
+  if (typeof value !== 'string' || !/^(0x)?[0-9a-fA-F]{40}$/.test(value.trim())) {
+    throw new RpcError(-32602, `${name} must be a 20-byte hex address, got ${JSON.stringify(value ?? null)}`);
+  }
+  const raw = value.trim();
+  const body = raw.replace(/^0x/i, '');
+  if (body !== body.toLowerCase() && body !== body.toUpperCase()) {
+    try {
+      return ethers.getAddress(`0x${body}`);
+    } catch {
+      throw new RpcError(-32602, `${name} has an invalid EIP-55 checksum; supply it in lowercase or all-caps`);
+    }
+  }
+  return ethers.getAddress(`0x${body.toLowerCase()}`);
+}
+
 const hex = (value) => {
   if (typeof value === 'bigint') return `0x${value.toString(16)}`;
   if (typeof value === 'number') return `0x${BigInt(value).toString(16)}`;
@@ -217,7 +243,7 @@ class RpcServer {
       fs_supplyAudit: async () => chain.protocol.supplyAudit(ex),
       fs_validators: async () => chain.validators(),
       fs_validator: async (address) => {
-        const v = chain.protocol.staking.state.validators[String(address).toLowerCase()];
+        const v = chain.protocol.staking.state.validators[addressParam(address).toLowerCase()];
         if (!v) return null;
         return {
           operator: v.operator,
@@ -232,7 +258,7 @@ class RpcServer {
         };
       },
       fs_delegations: async (address) => {
-        const a = String(address).toLowerCase();
+        const a = addressParam(address).toLowerCase();
         const out = [];
         for (const v of Object.values(chain.protocol.staking.state.validators)) {
           const held = v.delegators[a];
@@ -283,7 +309,7 @@ class RpcServer {
         return out.reverse();
       },
       fs_account: async (address) => {
-        const acc = await ex.account(address);
+        const acc = await ex.account(addressParam(address));
         return {
           address: acc.address,
           nonce: acc.nonce.toString(),
@@ -294,7 +320,7 @@ class RpcServer {
         };
       },
       fs_addressTransactions: async (address, args = {}) => {
-        const key = ethers.getAddress(String(address)).toLowerCase();
+        const key = addressParam(address).toLowerCase();
         const history = chain.addressTransactions.get(key) ?? [];
         const offset = Number(args.offset ?? 0);
         const limit = Number(args.limit ?? 25);
@@ -363,7 +389,7 @@ class RpcServer {
       fs_asset: async (address) => {
         const registry = chain.genesis.system_contracts?.asset_registry;
         if (!registry) return null;
-        const res = await ex.call({ to: registry, data: ASSET_REGISTRY_ABI.encodeFunctionData('assetOf', [ethers.getAddress(String(address))]) });
+        const res = await ex.call({ to: registry, data: ASSET_REGISTRY_ABI.encodeFunctionData('assetOf', [addressParam(address)]) });
         if (res.exception) throw new RpcError(3, `the asset registry could not be read: ${res.exception}`);
         const [a, known] = ASSET_REGISTRY_ABI.decodeFunctionResult('assetOf', res.returnValue);
         if (!known) return null;
@@ -380,7 +406,7 @@ class RpcServer {
       // holds, so there is no "which pool" to choose and no minting path.
       fs_faucet: async (address) => {
         if (!this.node?.faucet) throw new RpcError(-32601, 'this node does not run a faucet');
-        return this.node.faucet.claim(String(address));
+        return this.node.faucet.claim(addressParam(address));
       },
       fs_faucetStatus: async () => {
         if (!this.node?.faucet) throw new RpcError(-32601, 'this node does not run a faucet');
@@ -621,4 +647,4 @@ async function handleOne(rpc, req, meta) {
   }
 }
 
-module.exports = { RpcServer, RpcError, handle, hex, blockSummary, txJson };
+module.exports = { RpcServer, RpcError, addressParam, handle, hex, blockSummary, txJson };

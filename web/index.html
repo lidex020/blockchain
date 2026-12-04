@@ -705,6 +705,24 @@ const fmtLdx = (raw, digits = 4) => {
 };
 const fmtNum = (n) => Number(n ?? 0).toLocaleString('en-US');
 const short = (h, n = 8) => (!h ? '—' : `${h.slice(0, 2 + n)}…${h.slice(-6)}`);
+/**
+ * Normalise a user-supplied address for lookup.
+ *
+ * The node validates addresses with ethers.getAddress, which enforces the
+ * EIP-55 mixed-case checksum. A checksummed address with even one letter's case
+ * flipped ("bad address checksum") or any mixed-case typo is rejected outright,
+ * and that reaches the user as a raw RPC error. Lookups are read paths, so the
+ * address is folded to lowercase first: a wrong address then shows an empty
+ * account, which is the honest answer, instead of refusing to answer at all.
+ * Only the URL and the RPC argument are normalised; display keeps whatever the
+ * node returns.
+ */
+const normAddress = (value) => {
+  const v = String(value ?? '').trim();
+  if (/^0x[0-9a-fA-F]{40}$/.test(v)) return v.toLowerCase();
+  if (/^[0-9a-fA-F]{40}$/.test(v)) return `0x${v.toLowerCase()}`;
+  return v;
+};
 const ago = (ms) => {
   const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
   if (s < 60) return `${s}s ago`;
@@ -801,7 +819,7 @@ async function searchExplorer(value) {
       return;
     }
     if (/^(0x)?[0-9a-f]{40}$/i.test(query)) {
-      const address = query.startsWith('0x') ? query : `0x${query}`;
+      const address = normAddress(query);
       const asset = await rpc('fs_asset', [address]);
       location.hash = asset ? `#/token/${address}` : `#/address/${address}`;
       return;
@@ -1110,6 +1128,7 @@ async function optionalTokenCall(address, selector) {
 }
 
 async function viewToken(view, address) {
+  address = normAddress(address);
   const asset = await rpc('fs_asset', [address]);
   if (!asset) {
     view.innerHTML = `<div class="card"><h2>Asset not found</h2><p class="muted">This address is not present in the Lidex on-chain asset registry.</p></div>`;
@@ -1559,6 +1578,7 @@ async function viewAccount(view) {
 }
 
 async function viewAddress(view, address, pageArg = '0') {
+  address = normAddress(address);
   const page = parsePageOffset(pageArg);
   const [acct, history, asset] = await Promise.all([
     rpc('fs_account', [address]),
