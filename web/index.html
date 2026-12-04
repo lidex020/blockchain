@@ -704,6 +704,17 @@ const fmtLdx = (raw, digits = 4) => {
   return `${whole.toLocaleString('en-US')}${frac && frac !== '0'.repeat(digits) ? '.' + frac : ''}`;
 };
 const fmtNum = (n) => Number(n ?? 0).toLocaleString('en-US');
+/**
+ * Format a block timestamp for display, or say so when there is not one.
+ * new Date(undefined).toISOString() throws RangeError, and inside a template
+ * literal that takes down the whole view rather than a single field.
+ */
+const fmtTime = (value) => {
+  const d = new Date(value ?? '');
+  if (Number.isNaN(d.getTime())) return 'unavailable';
+  return d.toISOString().replace('T', ' ').replace('.000Z', ' UTC');
+};
+
 const short = (h, n = 8) => (!h ? '—' : `${h.slice(0, 2 + n)}…${h.slice(-6)}`);
 /**
  * Normalise a user-supplied address for lookup.
@@ -990,7 +1001,14 @@ function ensureEthers() {
 
 /* ----------------------------------------------------------------- network */
 async function viewNetwork(view) {
-  const [status, supply, peers] = await Promise.all([rpc('fs_status'), rpc('fs_supply'), rpc('net_peerCount').catch(() => '0x0')]);
+  // Peer count is the only value here that is allowed to be unknown: a single
+  // host can legitimately report zero, and a node that will not answer is
+  // shown as unknown rather than as a healthy zero.
+  const [status, supply, peerRaw] = await Promise.all([
+    rpc('fs_status'), rpc('fs_supply'),
+    rpc('net_peerCount').catch((err) => { console.warn('net_peerCount failed:', err); return null; }),
+  ]);
+  const peers = peerRaw === null ? null : peerRaw;
   const blocks = await rpc('fs_blocks', [{ count: 8 }]);
   const recentBlocks = await Promise.all(blocks.slice(0, 8).map((block) =>
     rpc('eth_getBlockByNumber', [`0x${BigInt(block.height).toString(16)}`, true])
@@ -1007,7 +1025,7 @@ async function viewNetwork(view) {
   <div class="scan-overview">
     ${card('Height', fmtNum(status.height), `${fmtNum(status.txCount)} transactions in total`)}
     ${card('Block time', `${(status.consensus?.metrics ? Math.round(1000 / 1.5) : 0) || '1.5'}s`, 'target interval, ~1–2s design band')}
-    ${card('Validators', fmtNum(status.validators), `${fmtNum(parseInt(peers, 16))} connected peers`)}
+    ${card('Validators', fmtNum(status.validators), peers === null ? 'peer count unavailable' : `${fmtNum(parseInt(peers, 16))} connected peers`)}
     ${card('LDX issued', `${fmtLdx(supply.totalIssued, 0)}`, `${fmtLdx(supply.burned, 4)} burned`)}
   </div>
 
@@ -1067,7 +1085,7 @@ async function viewBlock(view, height) {
         <dt>Parent</dt><dd><a class="hash" href="#/blocks/${block.height - 1}">${esc(short(block.parentHash, 12))}</a></dd>
         <dt>Proposer</dt><dd><a class="hash" href="#/address/${block.proposer}">${esc(short(block.proposer, 10))}</a></dd>
         <dt>Round</dt><dd class="num">${fmtNum(block.round)}</dd>
-        <dt>Time</dt><dd class="mono">${esc(new Date(block.time).toISOString())}</dd>
+        <dt>Time</dt><dd class="mono" title="${esc(block.time ?? '')}">${esc(fmtTime(block.time))}</dd>
         <dt>Gas used / limit</dt><dd class="num">${fmtNum(block.gasUsed)} / ${fmtNum(block.gasLimit)}</dd>
         <dt>Signatures</dt><dd class="num">${fmtNum(block.commits)}</dd>
         <dt>Evidence</dt><dd class="num">${fmtNum(block.evidence)}</dd>
@@ -1092,7 +1110,7 @@ function txTable(txs, receipts) {
     const r = receipts?.[i];
     return `<tr>
       <td><a class="hash" href="#/tx/${full ? t.hash : t}">${esc(short(full ? t.hash : t, 10))}</a></td>
-      <td><a href="#/blocks/${full && t.blockNumber ? BigInt(t.blockNumber) : '#'}">${full && t.blockNumber ? fmtNum(BigInt(t.blockNumber)) : 'Pending'}</a></td>
+      <td>${full && t.blockNumber ? `<a href="#/blocks/${BigInt(t.blockNumber)}">${fmtNum(BigInt(t.blockNumber))}</a>` : '<span class="pill dim">pending</span>'}</td>
       <td>${full && t.from ? `<a class="hash" href="#/address/${t.from}">${esc(short(t.from, 6))}</a>` : '—'}</td>
       <td>${full && t.to ? `<a class="hash" href="#/address/${t.to}">${esc(short(t.to, 6))}</a>` : '<span class="pill dim">Contract creation</span>'}</td>
       <td class="num">${full ? fmtLdx(t.value, 4) : '—'}</td>
@@ -1437,7 +1455,11 @@ async function abiFor(name) {
 async function viewCreate(view) {
   const g = await rpc('fs_genesis');
   const c = g.system_contracts ?? {};
-  const assets = await rpc('fs_assets', [{ limit: 12 }]).catch(() => []);
+  // A registry read that failed must not be rendered as an empty registry;
+  // "nothing has been created" is a claim about the chain and only the chain
+  // can make it.
+  const assetsPage = await rpc('fs_assets', [{ limit: 12 }]);
+  const assets = assetsPage.assets ?? [];
   view.innerHTML = `
   <div class="eyebrow">Asset studio</div><h1>Create a token, a collection, or a multi-token</h1>
   <p class="lede">These forms build a transaction that deploys one of the reviewed templates and registers it with the chain's asset registry. No Solidity required, and no hidden privileges: every switch you can see is a switch the contract actually has.</p>
@@ -1454,7 +1476,7 @@ async function viewCreate(view) {
     <div class="stack">
       <div class="card"><h3>What your asset will look like</h3><div id="preview" class="mono tiny"></div></div>
       <div class="card"><h3>Recent assets created here</h3>
-        ${assets.length ? `<table class="list-tight"><tbody>${assets.map((a) => `<tr><td><strong>${esc(a.name)}</strong><div class="tiny muted mono">${esc(short(a.contractAddress, 8))}</div></td><td>${pill(a.kind === 1 ? 'ERC-20' : a.kind === 2 ? 'ERC-721' : 'ERC-1155', 'dim')}</td></tr>`).join('')}</tbody></table>` : '<p class="tiny muted">Nothing registered yet.</p>'}
+        ${assets.length ? `<table class="list-tight"><tbody>${assets.map((a) => `<tr><td><strong>${esc(a.name)}</strong><div class="tiny muted mono">${esc(short(a.contractAddress, 8))}</div></td><td>${pill(a.kind || 'unknown', 'dim')}</td></tr>`).join('')}</tbody></table>` : '<p class="tiny muted">Nothing registered yet.</p>'}
       </div>
       <div class="card"><h3>Contracts</h3><dl class="kvs">
         <dt>Registry</dt><dd class="hash" data-copy="${c.asset_registry}">${esc(short(c.asset_registry, 8))}</dd>
@@ -1703,7 +1725,16 @@ function addressHistoryTable(transactions, address) {
 }
 
 async function viewTx(view, hash) {
-  const [tx, rc] = await Promise.all([rpc('eth_getTransactionByHash', [hash]), rpc('eth_getTransactionReceipt', [hash])]);
+  // A transaction the pool has accepted but not yet sealed has no receipt, and
+  // some nodes answer that with an error rather than null. Failing the whole
+  // page over a pending transaction would hide the one thing worth knowing.
+  const [tx, rc] = await Promise.all([
+    rpc('eth_getTransactionByHash', [hash]),
+    rpc('eth_getTransactionReceipt', [hash]).catch((err) => {
+      console.warn('receipt not available yet:', err && err.message);
+      return null;
+    }),
+  ]);
   if (!tx) { view.innerHTML = `<div class="card">This node has not seen <span class="mono">${esc(hash)}</span>.</div>`; return; }
   const g = await rpc('fs_genesis');
   const sysModule = g.system_contracts?.protocol_module;

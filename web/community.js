@@ -183,8 +183,8 @@
         <ol class="community-steps">${stages.map((stage) => `<li>${stage}</li>`).join('')}</ol>
       </section>
       <section class="community-section">${emptyState('No active proposals published', 'There is no proposal registry or voting system connected to this page. Any decisions will be announced through official Lidex channels.')}</section>
-      <section class="community-section community-bottom-cta">${sectionHeading('Have an idea for a LIP?', 'The proposal link is a placeholder until the official Typeform is provided. Submitting ideas is not available on this website yet.')}
-        ${formLink('lip', 'LIP proposal interest', 'btn')}</section>`;
+      <section class="community-section community-bottom-cta">${sectionHeading('Have an idea for a LIP?', 'Bring it to the public channels and the discussion can start straight away.')}
+        <div class="community-actions">${socialLink('telegram', 'Discuss a proposal on Telegram', 'btn')}${socialLink('x', 'Share it on X', 'btn ghost')}</div></section>`;
   }
 
   function ambassadorsPage() {
@@ -432,7 +432,7 @@
     event.preventDefault();
     const notice = document.getElementById('communityFormNotice');
     if (notice) {
-      notice.textContent = 'This form link is a placeholder. Lidex will add the official Typeform URL when it is available.';
+      notice.textContent = 'This form is not open yet. The public channels are listed on the Support page and are answered every day.';
       notice.hidden = false;
       notice.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
