@@ -25,7 +25,7 @@ Environment=LIDEX_GATEWAY_PORT=8081
 Environment=LIDEX_GATEWAY_HOST=127.0.0.1
 Environment=LIDEX_GATEWAY_BACKEND=http://127.0.0.1:7300
 # Allowed browser origins (operator-provided: lidex.tech subdomains).
-Environment=LIDEX_CORS_ORIGINS=https://lidex.tech,https://explorer.lidex.tech,https://rpc.lidex.tech,https://ws.lidex.tech
+Environment=LIDEX_CORS_ORIGINS=https://lidex.tech,https://www.lidex.tech,https://explorer.lidex.tech,https://rpc.lidex.tech,https://ws.lidex.tech
 Environment=LIDEX_GATEWAY_RATE_LIMIT=1200
 ExecStart=/usr/bin/node /workspaces/lidex/src/gateway.js \
   --backend ${LIDEX_GATEWAY_BACKEND} \
