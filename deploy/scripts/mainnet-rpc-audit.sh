@@ -1,8 +1,16 @@
 #!/usr/bin/env bash
 # Read-only exercise of every RPC method the explorer calls.
-# Run on the validator host. Reports OK / EMPTY / ERROR per method.
+#
+# Run on a validator host. The default target is the local gateway on 8081,
+# which is the same path a browser takes: nginx -> gateway -> node. Auditing
+# the node directly would skip the layer that has failed before.
+#
+#   bash deploy/scripts/mainnet-rpc-audit.sh
+#   LIDEX_AUDIT_RPC=http://localhost:7300 bash deploy/scripts/mainnet-rpc-audit.sh
+#
+# Reports OK / EMPTY / ERROR per method and never writes to the chain.
 set -uo pipefail
-RPC="http://127.0.0.1:7300"
+RPC="${LIDEX_AUDIT_RPC:-http://localhost:8081}"
 ZERO="0x0000000000000000000000000000000000000000"
 
 call() { # method params-json label
@@ -71,16 +79,44 @@ call eth_getTransactionCount "[\"$ZERO\",\"latest\"]"
 
 echo
 echo "== system contracts (must all report code) =="
-for a in 0xc817e79Af44B5907354573031Ac70f6e13fBA55b \
-         0x23b61180E15B77118D9f042729CD69Fd391f4B89 \
-         0x9a23F1B2D90Dc58B68E31F7Cf0b477B0cB26985E \
-         0xe4A668F6f491E7e2eeF5557616cec12d26B69401; do
-  out=$(curl -s -m 10 -X POST "$RPC" -H 'content-type: application/json' \
-        -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"eth_getCode\",\"params\":[\"$a\",\"latest\"]}")
-  sz=$(printf '%s' "$out" | wc -c)
-  if printf '%s' "$out" | grep -q '"result":"0x"'; then
-    printf '%-46s *** NO CODE ***\n' "$a"
-  else
-    printf '%-46s code present (%s bytes)\n' "$a" "$sz"
-  fi
-done
+# Read the addresses from the node's own genesis rather than hardcoding them:
+# a regenerated or differently-configured chain would otherwise be reported as
+# broken when it is only different.
+GENESIS_JSON=$(curl -s -m 10 -X POST "$RPC" -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"fs_genesis","params":[]}')
+CONTRACTS=$(printf '%s' "$GENESIS_JSON" | node -e '
+let raw = "";
+process.stdin.on("data", (d) => (raw += d)).on("end", () => {
+  let g;
+  try { g = JSON.parse(raw); } catch { console.log(""); return; }
+  const c = (g.result && g.result.system_contracts) || {};
+  const pick = ["asset_registry", "erc20_factory", "erc721_factory", "erc1155_factory"];
+  console.log(pick.filter((k) => /^0x[0-9a-fA-F]{40}$/.test(c[k] || "")).map((k) => k + "=" + c[k]).join(" "));
+});' 2>/dev/null)
+
+if [ -z "$CONTRACTS" ]; then
+  echo "could not read system_contracts from fs_genesis"
+else
+  missing=0
+  for pair in $CONTRACTS; do
+    label="${pair%%=*}"
+    addr="${pair#*=}"
+    out=$(curl -s -m 10 -X POST "$RPC" -H 'content-type: application/json' \
+          -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"eth_getCode\",\"params\":[\"$addr\",\"latest\"]}")
+    if printf '%s' "$out" | grep -q '"result":"0x"'; then
+      printf '%-18s %-44s *** NO CODE ***\n' "$label" "$addr"
+      missing=$((missing + 1))
+    else
+      printf '%-18s %-44s %s bytes\n' "$label" "$addr" "$(printf '%s' "$out" | wc -c)"
+    fi
+  done
+  [ "$missing" -eq 0 ] && echo "all system contracts have deployed bytecode" || echo "WARNING: $missing system contract(s) have no code"
+fi
+
+echo
+echo "== summary =="
+echo "A method that answers EMPTY is usually an empty collection on a young chain:"
+echo "no evidence committed, no claims in this round, no registered asset at the"
+echo "zero address. A method that answers ERROR is either disabled on this network"
+echo "(the faucet is) or genuinely broken. Compare against a browser: the same"
+echo "request should give the same answer through nginx."
