@@ -21,7 +21,7 @@ window.LIDEX_COMMUNITY_LINKS = Object.freeze({
     apiRpc: 'https://rpc.lidex.tech',
     apiWebSocket: 'https://ws.lidex.tech',
     apiHealth: 'https://api.lidex.tech/health',
-    explorer: 'https://explorer.lidex.tech',
+    explorer: 'https://www.lidex.tech/#/blocks',
     solidityContracts: 'https://github.com/lidex020/blockchain/tree/arena/db9fd578-blockchain/contracts',
     developerRepository: 'https://github.com/lidex020/blockchain/tree/arena/db9fd578-blockchain',
     deploymentGuide: '',

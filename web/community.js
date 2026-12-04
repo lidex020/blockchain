@@ -239,7 +239,7 @@
         ${resourceCard('◈', 'network.json', 'Machine-readable configuration: chain id, RPC and WebSocket origins, currency, the protocol parameters, and every system contract address. Read this at runtime instead of hardcoding values.', 'rpcConfig', 'Live', 'View network.json')}
         ${resourceCard('↗', 'Public RPC endpoint', 'JSON-RPC over HTTPS, POST only. Serves the eth, net, web3 and fs namespaces. Rate limited per client; larger batches are rejected.', 'rpcEndpoint', 'Live', 'Open RPC endpoint')}
         ${resourceCard('⌁', 'WebSocket endpoint', 'Subscriptions at /ws on wss://ws.lidex.tech — eth_subscribe for new heads and logs. Use this instead of polling for real-time data.', 'apiWebSocket', 'Live', 'Open WebSocket')}
-        ${resourceCard('▷', 'Block explorer', 'Browse blocks, transactions, accounts, validators and tokens. The explorer also hosts the token and NFT studio.', 'explorer', 'Live', 'Open explorer')}
+        ${resourceCard('▷', 'Block explorer', 'Browse blocks, transactions, accounts, validators, supply and tokens. The same pages host the token and NFT studio.', 'explorer', 'Live', 'Open explorer')}
       </div>
       <div class="community-command"><span>Chain ID</span><code>72122</code><span>EIP-155 chain id, also reported as 0x119ba</span></div>
       <div class="community-command"><span>RPC</span><code>https://rpc.lidex.tech</code><span>POST JSON-RPC</span></div>
@@ -250,7 +250,7 @@
       ${sectionHeading('Smart contract development', 'Contract source files are available in the repository. A dedicated Solidity guide and deployment walkthrough are not published yet.')}
       <div class="community-grid two">
         ${resourceCard('⌘', 'Solidity contract examples', 'Browse the Lidex contract sources, including token and asset factory contracts.', 'solidityContracts', 'Available', 'Browse contract sources')}
-        ${resourceCard('⇧', 'Deployment guide', 'Step-by-step Lidex-specific deployment instructions are still being prepared.', 'deploymentGuide', 'In development', 'Open deployment guide')}
+        ${resourceCard('⇧', 'Deployment and network guide', 'How the public surface is laid out: DNS, TLS, the nginx hosts, the enable maps that publish them, firewall policy and the release sequence that was used.', 'networkDoc', 'Available', 'Read deployment guide')}
       </div>
     </section>
     <section class="community-section" id="community-rpc">
@@ -267,7 +267,7 @@
       ${sectionHeading('Tooling', 'Source, documentation and operational notes. There is no published SDK package; use any Ethereum library against the RPC endpoint.')}
       <div class="community-grid">
         ${resourceCard('⌥', 'Source repository', 'Node, CLI, wallet, explorer and integration source. Includes the ABCI application and the CometBFT deployment scripts.', 'developerRepository', 'Available', 'Open GitHub repository')}
-        ${resourceCard('⌘', 'SDKs and integrations', 'No Lidex-specific SDK is published. Standard Ethereum libraries — ethers, web3.py, viem — work against the RPC endpoint with no changes.', 'sdk', 'Use any EVM library', 'Open repository')}
+        ${resourceCard('⌘', 'SDKs and integrations', 'No Lidex-specific SDK is published and none is needed. ethers, web3.py and viem work against the RPC endpoint unchanged; point them at chain 72122.', 'developerRepository', 'Use any EVM library', 'Browse integration source')}
         ${resourceCard('▧', 'Validator operations', 'Key ceremony, node identity, single-host topology, recovery and the operational notes for running validators.', 'validatorOperations', 'Available', 'Read validator notes')}
         ${resourceCard('◈', 'Network and domain deployment', 'How the public surface is laid out: DNS, TLS, nginx routing and the loopback-only consensus ports behind it.', 'networkDoc', 'Available', 'Read deployment notes')}
         ${resourceCard('⚑', 'Recovery and benchmarks', 'Chain recovery procedure and measured throughput and latency figures.', 'recoveryDoc', 'Available', 'Read recovery note')}
@@ -275,10 +275,12 @@
       </div>
     </section>
     <section class="community-section" id="community-guides">
-      ${sectionHeading('Tutorials and guides', 'Developer tutorials and guided examples have not yet been published.')}
+      ${sectionHeading('Operational guides', 'The runbooks an operator actually needs: bringing up a network, running validators, recovering a node, and the measured limits.')}
       <div class="community-grid two">
-        ${resourceCard('▷', 'Tutorials', 'A link will be added when official Lidex developer tutorials are available.', 'tutorials', 'In development', 'Browse tutorials')}
-        ${resourceCard('▧', 'Validator operations', 'Validator operation notes are available in the repository documentation.', 'validatorOperations', 'Available', 'Read validator notes')}
+        ${resourceCard('▷', 'Run a local network', 'Start a complete multi-validator network on one machine, with funded accounts and the system contracts deployed, to develop against without touching Mainnet.', 'localDevnetGuide', 'Available', 'Open the devnet script')}
+        ${resourceCard('▧', 'Validator operations', 'Key ceremony, node identity, the single-host topology, recovery, and the day-to-day operational notes for running validators.', 'validatorOperations', 'Available', 'Read validator notes')}
+        ${resourceCard('⚑', 'Recovery', 'What to do when a node will not start, how state is replayed and verified, and what the key archive contains.', 'recoveryDoc', 'Available', 'Read recovery note')}
+        ${resourceCard('ϟ', 'Benchmarks', 'Measured EVM read and write throughput and latency, with the method used to obtain them.', 'benchmarksDoc', 'Available', 'Read benchmarks')}
       </div>
     </section>
     <section class="community-section" id="community-contracts-list">
