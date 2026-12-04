@@ -1442,6 +1442,11 @@ async function viewSupply(view) {
 async function viewValidators(view) {
   const [vals, params, evidence, status] = await Promise.all([rpc('fs_validators'), rpc('fs_stakingParams'), rpc('fs_evidence'), rpc('fs_status')]);
   const total = vals.reduce((a, v) => a + BigInt(v.totalStake), 0n);
+  // The escrow must cover every recorded entitlement: bonded stake plus every
+  // withdrawal still queued. escrowRequired - total is therefore the amount
+  // unbonding right now, straight from consensus state rather than a count of
+  // validators, which is what this card used to show.
+  const unbonding = BigInt(params.escrowRequired ?? 0) > total ? BigInt(params.escrowRequired ?? 0) - total : 0n;
   view.innerHTML = `
   <div class="eyebrow">Security</div><h1>Validators and delegation</h1>
   <p class="lede">The set that signs blocks. Power is staked LDX; a commit needs more than two thirds of it. Rewards are distributed by stake weight at every boundary, minus the validator's commission.</p>
@@ -1452,7 +1457,7 @@ async function viewValidators(view) {
     <td>${pill(v.status)}</td>
     <td class="num">${fmtNum(v.power)}<span class="tiny muted"> · ${fmtLdx(v.totalStake, 0)} LDX</span></td>
     <td class="num">${(Number(v.commissionBps) / 100).toFixed(1)}%</td>
-    <td class="num">${v.delegators.length}</td>
+    <td class="num">${v.delegators.filter((d) => d.address.toLowerCase() !== v.operator.toLowerCase()).length}</td>
     <td class="num">${fmtNum(v.missedBlocks)}${v.jailReason ? ` <span class="pill warn">${esc(v.jailReason)}</span>` : ''}</td>
   </tr>`).join('') || '<tr><td colspan="7" class="muted">No validators bonded yet.</td></tr>'}
   </tbody></table></div>
@@ -1477,7 +1482,7 @@ async function viewValidators(view) {
       <dl class="kvs">
         <dt>Escrow holds</dt><dd class="num">${fmtLdx(params.escrowBalance, 0)}</dd>
         <dt>Entitlements total</dt><dd class="num">${fmtLdx(params.escrowRequired, 0)}</dd>
-        <dt>Unbonding queue</dt><dd class="num">${fmtNum(vals.length && status.validators)}</dd>
+        <dt>Unbonding now</dt><dd class="num">${fmtLdx(unbonding, 0)} LDX</dd>
       </dl>
       <h3 style="margin-top:16px">Evidence</h3>
       ${evidence.length ? `<table class="list-tight"><tbody>${evidence.slice(0, 6).map((e) => `<tr><td>${pill(e.type === 'double-sign' ? 'tombstoned' : e.type, e.type === 'double-sign' ? 'bad' : 'warn')}</td><td class="hash">${esc(short(e.operator ?? e.validator ?? '—', 8))}</td><td class="tiny muted">height ${fmtNum(e.height)}</td><td class="num tiny">${fmtLdx(e.amount ?? e.slashed ?? 0, 2)}</td></tr>`).join('')}</tbody></table>` : '<p class="tiny muted">No slashing evidence has been committed.</p>'}
