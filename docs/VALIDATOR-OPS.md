@@ -1,15 +1,24 @@
-# Validator Operations and Mainnet Release Gates
+# Validator Operations
 
 ## Current status
 
-**Mainnet is not ready. Do not launch a network with value.** The current node
-uses the custom `src/consensus.js` engine, which explicitly lacks lock/lock-round
-safety. Startup rejects a genesis marked `mainnet`; do not remove or bypass that
-guard. CometBFT/ABCI++ is not yet wired to Lidex execution and persistence.
+Mainnet (chain id 72122) runs on CometBFT v0.39.4 with the Lidex ABCI++
+application. Four validators are bonded with equal power and produce blocks on
+one host; the public RPC, WebSocket and API hosts face the internet through
+nginx, and the explorer reads the same chain.
 
-The development bootstrap (`scripts/init-devnet.js`) writes test keys in
-plaintext. Those keys and the existing devnet genesis are not production
-credentials or a production genesis.
+Two constraints are enforced by code and must not be removed:
+
+- `src/node.js` refuses to start a genesis marked `mainnet`. Mainnet is served
+  by `src/abci/serve.js` through CometBFT, not by the custom-consensus node.
+  The custom node remains for local tests and has no lock safety.
+- The ABCI transport is unauthenticated. `deploy/systemd/lidex-abci-mainnet@.service`
+  binds it to loopback and it must only ever be reachable by the local CometBFT
+  process.
+
+`scripts/init-devnet.js` is a development bootstrap. It writes plaintext test
+keys and must never be used to create a network that holds value. Mainnet
+genesis was produced once and re-running it would discard the chain.
 
 ## Key custody
 
@@ -17,92 +26,92 @@ Keep these key roles separate:
 
 | Key role | Current handling | Production requirement |
 |---|---|---|
-| Consensus signing key | Used by the custom consensus implementation; current key loading accepts private key material in a JSON file | CometBFT validator key must be held by an isolated remote signer or HSM; the Lidex application must never receive or log the private key |
+| Consensus signing key | CometBFT validator key, held as a file on the validator host | Should move to an isolated remote signer or HSM; the Lidex application must never receive or log the private key |
 | Operator / staking identity | Loaded through `src/keys.js` and used by application features | Define a separate custody and recovery policy; do not reuse the consensus key |
 | User transaction keys | Wallet/user responsibility | Never collect or persist user private keys in the validator process |
 
-Before production:
+Key handling on the running network:
 
-1. Provision consensus keys independently for every validator. Never generate
-   them from the devnet seed, copy a devnet key, or place them in source control,
-   a shared genesis file, backups accessible to application hosts, or CI logs.
-2. Configure CometBFT remote signing only after the CometBFT integration has
-   been implemented and tested. Bind signer traffic to a private, access-
-   controlled network; allow only the matching validator host; monitor signer
-   availability and rejected/double-sign requests.
-3. Use distinct operator identities and documented access controls. The
-   existing plaintext key-file implementation is not an approved production
-   custody solution.
-4. Document key backup, signer replacement, validator rotation, compromise
-   response, and recovery drills. A consensus key must not be restored to two
-   concurrently signing hosts.
-5. Confirm every validator's public key and derived address through an
-   independent ceremony record before including it in genesis. Publish public
-   keys only; never publish private material.
+1. Consensus keys are provisioned per validator and live only on the validator
+   host, in the data directory owned by the service user. They were not
+   generated from the devnet seed and are not in source control.
+2. Remote signing is not configured yet. It requires a separate signer process
+   reachable only over a private path; until then the CometBFT process holds its
+   own key, which is the standard single-host arrangement.
+3. Operator and consensus identities are separate keys. Do not reuse one for
+   the other, and do not put an operator key on a public gateway.
+4. User transaction keys are the user's. The gateway holds no keys and receives
+   only signed transactions through `eth_sendRawTransaction`.
+5. The key archive at `/root/lidex-mainnet-keys-20261203.tar.enc` is encrypted
+   and has a recorded sha256. **It has no off-host copy.** That is the most
+   significant operational gap on this deployment: a single disk failure loses
+   the validator set's keys. See `docs/RECOVERY-NOTE.md`.
 
-## Production genesis ceremony
+## Genesis
 
-Production genesis requires explicit human approval; do not infer tokenomics,
-allocations, validator identities, or voting power from devnet settings.
+Mainnet genesis was generated once, deployed the four system contracts, and was
+written to `/srv/lidex/mainnet-v2/`. **Do not regenerate it.** A new genesis is a
+new chain: it discards height, state and every balance.
 
-1. Select and independently verify a new chain ID and network name. Do not reuse
-   devnet chain history, keys, or state.
-2. Agree on the initial validator set, consensus public keys, voting power,
-   operator addresses, self-bonds, and recovery contacts.
-3. Approve all initial issuance, allocations, vesting, protocol parameters,
-   system-contract addresses, and contract artifact hashes.
-4. Generate the genesis using a reviewed production-only process that does not
-   generate or write private keys. Validate it with the exact release binary.
-5. Each validator independently checks the genesis hash, chain ID, validator
-   set, allocations, and deployed system-contract hashes. Require signed
-   approvals from the participating validators before startup.
-6. Start from empty data directories. Do not copy `data/devnet`, reuse its
-   accounts, or attempt to migrate the custom-consensus chain history.
+If a genesis ever has to be produced again — for a genuinely separate network,
+never to "fix" Mainnet — the process is:
 
-`scripts/init-devnet.js` is a development bootstrap, not a production genesis
-ceremony. It writes test keys and must not be used to create a network with
-value.
+1. Fix the chain id, network name and every tokenomic parameter in advance.
+2. Agree the validator set, consensus public keys, voting power, operator
+   addresses, self-bonds and recovery contacts.
+3. Approve issuance, allocations, vesting, protocol parameters, system-contract
+   addresses and contract artifact hashes.
+4. Generate with a process that does not create or write private keys, and
+   validate the output with the exact release binary.
+5. Have every validator independently check the genesis hash, chain id,
+   validator set, allocations and contract hashes.
 
-## Operations and recovery
+`scripts/init-devnet.js` is not that process.
 
-Production deployment remains blocked until the CometBFT application lifecycle
-has end-to-end tests for `InitChain`, transaction admission, proposal
-preparation and validation, deterministic block execution, validator updates,
-`FinalizeBlock`, durable `Commit`, restart, and state synchronization.
+## Operating the network
 
-The existing recovery path replays blocks from genesis and is linear in chain
-length. Before production, implement and verify state snapshots or state sync
-with application-hash verification and a tested fallback to replay.
+Each validator has its own ABCI instance from the templated unit
+`lidex-abci-mainnet@<i>.service`. CometBFT runs one service per host home
+directory (`lidex-cometbft-mainnet.service`); on a single-host deployment each
+validator is a separate home with its own ports and keys. The gateway is one
+process for the whole host.
 
-Before any launch, operators need reviewed procedures for:
+Bring components up in this order:
 
-- independent monitoring of consensus height, peer connectivity, signing
-  latency, application hash, disk capacity, and RPC health;
-- alert escalation, incident command, validator isolation, and safe restart;
-- software upgrades with pinned binaries, release checksums, staged rollout,
-  rollback criteria, and coordinated activation;
-- database backup, restore, snapshot verification, and recovery from a
-  corrupted or unavailable peer;
-- firewall policy, RPC exposure, DDoS response, secrets access, and audit-log
-  retention.
+1. `lidex-abci-mainnet@<i>` — the ABCI application, bound to loopback.
+2. `lidex-cometbft-mainnet` — consensus, which dials the ABCI socket.
+3. `lidex-gateway-mainnet` — the loopback gateway that nginx proxies to.
 
-## Mandatory release gates
+Shut down in the reverse order, so the ABCI socket does not close under a
+running CometBFT.
 
-Do not enable mainnet startup until every item has reviewed evidence:
+Health checks that matter:
 
-- CometBFT owns consensus and P2P; Lidex execution is connected through a
-  deterministic ABCI++ application, with no fallback to the custom engine.
-- Remote signer/HSM custody has passed key-isolation, failure, restart, and
-  double-sign prevention tests.
-- Multi-validator adversarial tests cover conflicting proposals, delayed and
-  reordered messages, Byzantine voting power, validator-set changes, process
-  restarts, and application-hash convergence.
-- Fresh-genesis, commit/replay, snapshot/state-sync, and recovery tests pass on
-  the release binary.
-- The final production genesis and all allocations are approved by the
-  validators and governance owners.
-- Operations runbooks and monitoring are exercised in a production-like
-  environment.
-- Independent security and consensus reviews are complete, findings are
-  resolved or explicitly accepted by accountable owners, and release artifacts
-  are reproducible.
+- `curl` the gateway's `/health` on loopback, and the public
+  `https://api.lidex.tech/health` from off-host. The RPC host does not serve
+  `/health`; pointing a monitor there returns 404.
+- `fs_status` reports height, proposer, validator count and peers. Every node
+  should see three peers.
+- `fs_supplyAudit` walks the state trie and compares it to the supply ledger.
+  `ok: false` means stop and investigate; it is not a warning to ignore.
+- `bash deploy/scripts/mainnet-rpc-audit.sh` exercises every method the
+  explorer calls and reports each one. Run it after any node, gateway or nginx
+  change.
+
+Recovery replays blocks from genesis and is linear in chain length. A restart
+therefore takes longer as the chain grows; `docs/RECOVERY-NOTE.md` covers the
+procedure and the archive. State snapshots are not implemented, so a node that
+falls far behind is recovered by replay rather than by state sync.
+
+## Operational gaps
+
+Known and accepted, in order of how much they would hurt:
+
+1. **No off-host copy of the validator key archive.** A disk failure loses the
+   validator set's signing keys.
+2. **No remote signer.** Consensus keys sit on the validator host.
+3. **Restart replay time grows with chain length**, because there are no state
+   snapshots.
+4. **`explorer.lidex.tech` is not enabled.** The explorer is served at the apex.
+5. **The faucet is disabled**, so a new account cannot obtain gas without being
+   sent LDX by an existing holder.
