@@ -13,9 +13,22 @@
 
 [Unit]
 Description=LIDEX ABCI++ application (%i)
-After=network.target lidex-validator-mainnet@%i.service
+After=network.target
 Wants=network.target
-Requires=lidex-validator-mainnet@%i.service
+# Deliberately NO Requires=/After= on lidex-validator-mainnet@%i.service.
+#
+# Requires= runs in the direction "stop the required, stop the requiring", so
+# coupling the app to the validator meant every validator failure stopped the
+# ABCI app -- and a crash-looping validator killed it once per restart. The app
+# then sat in `failed` while CometBFT retried its socket forever, which reads as
+# "the chain will not start" with no chain-level fault at all.
+#
+# It also makes a rolling restart impossible: stopping one validator would take
+# its ABCI app with it, and the two are started explicitly by
+# multi-host-deploy.sh in the order they are needed anyway.
+#
+# CometBFT retries the ABCI connection by design, so it tolerates the app
+# starting after it. Start the apps first, then the validators.
 
 [Service]
 Type=simple
