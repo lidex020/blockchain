@@ -717,6 +717,52 @@ const short = (h, n = 8) => (!h ? '—' : `${h.slice(0, 2 + n)}…${h.slice(-6)}
  * Only the URL and the RPC argument are normalised; display keeps whatever the
  * node returns.
  */
+/**
+ * Validate a destination typed into a form before it is signed.
+ *
+ * Writes are not the place for silent correction: a mistyped recipient must
+ * stop the transaction, not be normalised into a different address. Anything
+ * that is not 20 bytes of hex fails here with a message the user can act on,
+ * rather than being signed and rejected by the node.
+ */
+const requireAddress = (value, label = 'address') => {
+  const v = String(value ?? '').trim();
+  if (!/^(0x)?[0-9a-fA-F]{40}$/.test(v)) {
+    throw new Error(`${label} must be a 42-character hex address (0x followed by 40 characters).`);
+  }
+  return normAddress(v);
+};
+
+/** Parse a decimal LDX amount, rejecting zero, negatives, and junk. */
+const parseLdx = async (value, label = 'amount') => {
+  const { ethers } = await ensureEthers();
+  const raw = String(value ?? '').trim();
+  if (!/^\d+(\.\d{1,18})?$/.test(raw)) {
+    throw new Error(`${label} must be a positive number of LDX with at most 18 decimal places.`);
+  }
+  const wei = ethers.parseUnits(raw, 18);
+  if (wei <= 0n) throw new Error(`${label} must be greater than zero.`);
+  return wei;
+};
+
+/**
+ * Run a write while its button is disabled, so a second click cannot submit a
+ * second signed transaction for the same form contents.
+ */
+const busy = async (button, label, task) => {
+  if (!button) return task();
+  if (button.disabled) return undefined;
+  const original = button.textContent;
+  button.disabled = true;
+  button.textContent = label;
+  try {
+    return await task();
+  } finally {
+    button.disabled = false;
+    if (button.isConnected) button.textContent = original;
+  }
+};
+
 const normAddress = (value) => {
   const v = String(value ?? '').trim();
   if (/^0x[0-9a-fA-F]{40}$/.test(v)) return v.toLowerCase();
@@ -1352,19 +1398,22 @@ async function viewValidators(view) {
       ${evidence.length ? `<table class="list-tight"><tbody>${evidence.slice(0, 6).map((e) => `<tr><td>${pill(e.type === 'double-sign' ? 'tombstoned' : e.type, e.type === 'double-sign' ? 'bad' : 'warn')}</td><td class="hash">${esc(short(e.operator ?? e.validator ?? '—', 8))}</td><td class="tiny muted">height ${fmtNum(e.height)}</td><td class="num tiny">${fmtLdx(e.amount ?? e.slashed ?? 0, 2)}</td></tr>`).join('')}</tbody></table>` : '<p class="tiny muted">No slashing evidence has been committed.</p>'}
     </div>
   </div>`;
-  document.getElementById('dBtn').onclick = async () => {
+  const bondBtn = document.getElementById('dBtn');
+  bondBtn.onclick = () => busy(bondBtn, 'Bonding…', async () => {
     try {
+      const operator = requireAddress(document.getElementById('dOp').value, 'Operator');
+      const value = await parseLdx(document.getElementById('dAmt').value, 'Bond');
       const s = await signer();
       const { ethers } = await ensureEthers();
       const iface = new ethers.Interface(['function bond(address operator)']);
       const module = App.net.contracts.protocol_module ?? '0x00000000000000000000000000000000F5700001';
-      const tx = await s.sendTransaction({ to: module, data: iface.encodeFunctionData('bond', [document.getElementById('dOp').value]), value: ethers.parseUnits(document.getElementById('dAmt').value, 18) });
+      const tx = await s.sendTransaction({ to: module, data: iface.encodeFunctionData('bond', [operator]), value });
       toast('Bond submitted · ' + short(tx.hash, 6));
       await tx.wait();
       toast('Bond confirmed', 'good');
       route();
     } catch (err) { toast(esc(err.shortMessage || err.message || String(err)), 'bad'); }
-  };
+  });
 }
 const pill = (status, kind) => `<span class="pill ${kind ?? (status === 'bonded' ? 'good' : status === 'jailed' || status === 'tombstoned' ? 'bad' : 'warn')}">${esc(status)}</span>`;
 
@@ -1452,7 +1501,8 @@ async function viewCreate(view) {
       <div class="row between" style="margin-bottom:12px"><h3>${titles[kind]}</h3><span class="tiny muted">signed by your wallet, sent to the factory</span></div>
       ${forms[kind]()}
       <div class="row" style="margin-top:18px"><button class="btn" id="deployBtn">Deploy and register</button><span class="tiny muted" id="gasHint"></span></div>`;
-    document.getElementById('deployBtn').onclick = deploy;
+    const deployBtn = document.getElementById('deployBtn');
+    deployBtn.onclick = () => busy(deployBtn, 'Deploying…', deploy);
     ['f_name', 'f_symbol', 'f_max', 'f_supply', 'f_mint'].forEach((id) => {
       const node = document.getElementById(id);
       if (node) node.oninput = preview;
@@ -1488,26 +1538,54 @@ async function viewCreate(view) {
       const s = await signer();
       const val = (id) => document.getElementById(id)?.value ?? '';
       const check = (id) => !!document.getElementById(id)?.checked;
+      // Check the form before anything is signed. ethers reports a bad value
+      // deep inside ABI encoding (a BigInt() of "" reads as a stray zero, a
+      // negative supply throws from the coder), and those messages mean
+      // nothing to someone filling in a form.
+      const name = val('f_name').trim();
+      if (name.length < 1 || name.length > 64) throw new Error('Name must be between 1 and 64 characters.');
+      const symbol = val('f_symbol').trim().toUpperCase();
+      if (!/^[A-Z0-9]{1,12}$/.test(symbol)) throw new Error('Symbol must be 1 to 12 letters or digits.');
+      const wholeNumber = (raw, label) => {
+        const v = String(raw ?? '').trim();
+        if (!/^\d+$/.test(v)) throw new Error(`${label} must be a whole number, zero or more.`);
+        return BigInt(v);
+      };
       let to, data;
       if (kind === 'erc20') {
         const abi = await abiFor('LidexERC20Factory');
         const iface = new ethers.Interface(abi);
         to = App.net.contracts.erc20_factory;
+        const decimals = Number(val('f_decimals') || 18);
+        if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) throw new Error('Decimals must be a whole number between 0 and 18.');
+        const scale = (raw, label) => {
+          const v = String(raw ?? '').trim();
+          if (!/^\d+(\.\d+)?$/.test(v)) throw new Error(`${label} must be a number, zero or more.`);
+          const fraction = v.split('.')[1];
+          if (fraction && fraction.length > decimals) throw new Error(`${label} cannot have more than ${decimals} decimal places.`);
+          return ethers.parseUnits(v, decimals);
+        };
+        const initialSupply = scale(val('f_supply'), 'Initial supply');
+        const maxSupply = wholeNumber(val('f_max') || 0, 'Maximum supply') === 0n
+          ? 0n
+          : scale(val('f_max'), 'Maximum supply');
+        if (maxSupply !== 0n && initialSupply > maxSupply) throw new Error('Initial supply cannot exceed the maximum supply.');
+        const recipientRaw = val('f_recipient').trim();
         data = iface.encodeFunctionData('createToken', [{
-          name: val('f_name'), symbol: val('f_symbol'), decimals: Number(val('f_decimals') || 18),
-          initialSupply: ethers.parseUnits(String(val('f_supply') || 0), Number(val('f_decimals') || 18)),
-          maxSupply: Number(val('f_max')) ? ethers.parseUnits(String(val('f_max')), Number(val('f_decimals') || 18)) : 0n,
+          name, symbol, decimals,
+          initialSupply,
+          maxSupply,
           mintable: check('f_mint'), burnable: check('f_burn'), transferRestricted: check('f_restrict'),
-          supplyRecipient: val('f_recipient') || (await s.getAddress()),
+          supplyRecipient: recipientRaw ? requireAddress(recipientRaw, 'Supply recipient') : await s.getAddress(),
         }]);
       } else if (kind === 'erc721') {
         const iface = new ethers.Interface(await abiFor('LidexERC721Factory'));
         to = App.net.contracts.erc721_factory;
-        data = iface.encodeFunctionData('createCollection', [{ name: val('f_name'), symbol: val('f_symbol'), maxSupply: BigInt(val('f_max') || 0), contractURI: val('f_uri') }]);
+        data = iface.encodeFunctionData('createCollection', [{ name, symbol, maxSupply: wholeNumber(val('f_max') || 0, 'Maximum supply'), contractURI: val('f_uri').trim() }]);
       } else {
         const iface = new ethers.Interface(await abiFor('LidexERC1155Factory'));
         to = App.net.contracts.erc1155_factory;
-        data = iface.encodeFunctionData('createCollection', [val('f_name'), val('f_uri')]);
+        data = iface.encodeFunctionData('createCollection', [name, val('f_uri').trim()]);
       }
       toast('Sending deployment…');
       const tx = await s.sendTransaction({ to, data });
@@ -1556,17 +1634,19 @@ async function viewAccount(view) {
       <div class="row" style="margin-top:10px"><button class="btn ghost" id="f_btn">Request ${fmtLdx(App.net.faucet?.amount ?? 25n * UNIT, 0)} LDX</button></div>
     </div>` : ''}`;
   document.getElementById('copyAddr').onclick = () => copy(addr0);
-  document.getElementById('s_btn').onclick = async () => {
+  const sendBtn = document.getElementById('s_btn');
+  sendBtn.onclick = () => busy(sendBtn, 'Sending…', async () => {
     try {
-      const { ethers } = await ensureEthers();
+      const to = requireAddress(document.getElementById('s_to').value, 'Recipient');
+      const value = await parseLdx(document.getElementById('s_amt').value, 'Amount');
       const s = await signer();
-      const tx = await s.sendTransaction({ to: document.getElementById('s_to').value, value: ethers.parseUnits(document.getElementById('s_amt').value, 18) });
+      const tx = await s.sendTransaction({ to, value });
       toast('Sent · ' + short(tx.hash, 6));
       const rc = await tx.wait();
       toast(rc.status ? 'Confirmed in block ' + rc.blockNumber : 'Reverted', rc.status ? 'good' : 'bad');
       route();
     } catch (err) { toast(esc(err.shortMessage || err.reason || err.message || String(err)), 'bad'); }
-  };
+  });
   const faucetBtn = document.getElementById('f_btn');
   if (faucetBtn) faucetBtn.onclick = async () => {
     try {
