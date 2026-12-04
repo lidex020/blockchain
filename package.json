@@ -15,7 +15,7 @@
   },
   "scripts": {
     "compile": "node scripts/compile-contracts.js",
-    "build:wallet": "esbuild web/appkit-entry.js --bundle --format=esm --target=es2022 --minify --outfile=web/appkit.bundle.js",
+    "build:wallet": "esbuild web/appkit-entry.js --bundle --format=esm --target=es2022 --minify --outfile=web/appkit.bundle.js && node scripts/copy-ethers.js",
     "build": "node --check src/abci/application.js && node --check src/abci/socket-server.js && node --check src/abci/serve.js && node --check scripts/export-devnet-comet-map.js && node -e \"require('./src/abci/protobuf')\"",
     "init": "node scripts/init-devnet.js",
     "start": "node src/node.js",

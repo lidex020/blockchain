@@ -1102,7 +1102,17 @@ async function boot() {
 async function connectWallet() {
   try {
     await loadWalletModule();
-    if (!App.wallet) throw new Error(`Wallet connection is unavailable: ${App.walletError?.message || 'the wallet module did not initialize.'}`);
+    if (!App.wallet) {
+      // Never surface the loader's own error text: it is a JavaScript internal
+      // ("dynamic import callback was not specified", "Failed to fetch a
+      // module") and says nothing a visitor can act on. The cause is usually a
+      // blocked script host or an offline connection.
+      console.warn('wallet module unavailable:', App.walletError);
+      throw new Error(
+        'The wallet connector could not be loaded. Check your connection or any script blocker, then reload this page. '
+        + 'You can still read the whole explorer, and the CLI can send transactions.',
+      );
+    }
     App.wallet.open(App.accounts.length ? 'Account' : 'Connect');
   } catch (err) { toast(esc(err.message || String(err)), 'bad'); }
 }
@@ -1119,15 +1129,44 @@ async function signer() {
   return provider.getSigner(App.accounts[0]);
 }
 let ethersPromise = null;
+// Served from this origin, not a CDN: a third-party script host that is blocked
+// or unreachable must not be able to stop every visitor from transacting.
+const ETHERS_URL = 'ethers.umd.min.js';
+const ETHERS_TIMEOUT_MS = 15_000;
 function ensureEthers() {
   if (window.ethers) return Promise.resolve(window.ethers);
-  // Optional: only fetched when a wallet transaction is actually attempted, so
-  // the page still works with no network access at all.
+  // Loaded only when a wallet transaction is actually attempted, so the page
+  // works with no network access at all.
+  //
+  // The script tag needs a timeout as well as onload/onerror: a content blocker
+  // or a hostile proxy can drop the request without ever firing either event,
+  // and then the promise never settles. The button stays disabled on
+  // "Sending…" forever and the visitor gets no message - a silent hang, which
+  // is the worst failure mode for a button that moves money.
+  // A failed attempt must not be cached: the visitor can fix their connection and
+  // press the button again without reloading the page. Only a success is kept.
   ethersPromise ??= new Promise((resolve, reject) => {
+    let settled = false;
     const s = document.createElement('script');
-    s.src = 'https://cdn.jsdelivr.net/npm/ethers@6.13.2/dist/ethers.umd.min.js';
-    s.onload = () => resolve(window.ethers);
-    s.onerror = () => reject(new Error('ethers could not be loaded, so sending transactions is unavailable. Use the CLI (src/cli.js) instead.'));
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      s.onload = s.onerror = null;
+      if (fn === reject) {
+        ethersPromise = null;
+        s.remove();
+      }
+      fn(value);
+    };
+    const fail = () => finish(reject, new Error(
+      'The transaction library could not be loaded from this site, so this page cannot build a transaction. '
+      + 'Check your connection and try again, or use the CLI (node src/cli.js), which needs no download.',
+    ));
+    const timer = setTimeout(fail, ETHERS_TIMEOUT_MS);
+    s.src = ETHERS_URL;
+    s.onload = () => (window.ethers ? finish(resolve, window.ethers) : fail());
+    s.onerror = fail;
     document.head.append(s);
   });
   return ethersPromise;
