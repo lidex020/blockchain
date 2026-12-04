@@ -879,10 +879,19 @@ async function route() {
   try {
     await fn(view, arg, page);
   } catch (err) {
-    view.innerHTML = `<div class="card pad-lg"><h2>Could not load this view</h2><p class="muted">${esc(err.message)}</p>
-      <p class="tiny muted">This app talks to the Lidex node over JSON-RPC. If the node is unreachable, check the RPC endpoint recorded in <span class="mono">network.json</span>, then retry.</p>
-      <button class="btn ghost" id="retryView" type="button">Retry this view</button></div>`;
-    document.getElementById('retryView').onclick = () => App.net?.rpcUrl ? route() : boot();
+    // Distinguish a bad link from an unreachable node. Telling someone their
+    // node is down when they mistyped a URL sends them to check the wrong thing,
+    // and a "Retry" button cannot fix a malformed address.
+    const malformed = err.rpcCode === -32602 || /must be a 20-byte hex address|invalid EIP-55|Cannot convert .* to a BigInt/i.test(err.message || '');
+    view.innerHTML = malformed
+      ? `<div class="card pad-lg"><h2>That link is not a valid address or block</h2>
+          <p class="muted">${esc(err.message)}</p>
+          <p class="tiny muted">Check the address or block number in the URL, or use the search box. An address is 42 characters: 0x followed by 40 hex characters.</p>
+          <a class="btn ghost" href="#/blocks">Browse blocks instead</a></div>`
+      : `<div class="card pad-lg"><h2>Could not load this view</h2><p class="muted">${esc(err.message)}</p>
+          <p class="tiny muted">This app talks to the Lidex node over JSON-RPC. If the node is unreachable, check the RPC endpoint recorded in <span class="mono">network.json</span>, then retry.</p>
+          <button class="btn ghost" id="retryView" type="button">Retry this view</button></div>`;
+    if (!malformed) document.getElementById('retryView').onclick = () => App.net?.rpcUrl ? route() : boot();
   }
   clearInterval(App.timer);
 }
@@ -1209,8 +1218,27 @@ async function viewBlocks(view, pageArg = '0') {
     ${pagination('blocks-page', page, low > 0)}`;
 }
 
+/** Parse a block height from a route or search string, or null if it is not one. */
+const parseHeight = (value) => {
+  const v = String(value ?? '').trim();
+  if (!/^\d+$/.test(v)) return null;
+  const n = Number(v);
+  return Number.isSafeInteger(n) ? n : null;
+};
+
 async function viewBlock(view, height) {
   const byHash = /^0x[0-9a-f]{64}$/i.test(String(height));
+  if (!byHash) {
+    // Check the route before BigInt() sees it: "notanumber" used to reach the
+    // interpreter and surface as "Cannot convert notanumber to a BigInt".
+    const parsed = parseHeight(height);
+    if (parsed === null) {
+      const err = new Error(`"${String(height).slice(0, 40)}" is not a block number or block hash.`);
+      err.rpcCode = -32602;
+      throw err;
+    }
+    height = parsed;
+  }
   const evm = byHash
     ? await rpc('eth_getBlockByHash', [height, true])
     : await rpc('eth_getBlockByNumber', [`0x${BigInt(height).toString(16)}`, true]);
