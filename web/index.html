@@ -933,9 +933,15 @@ async function searchExplorer(value) {
       location.hash = asset ? `#/token/${address}` : `#/address/${address}`;
       return;
     }
-    if (/^\d+$/.test(query)) {
-      location.hash = `#/blocks/${BigInt(query).toString()}`;
-      return;
+    // A block number is often pasted as hex. Accept 0x-prefixed digits as well
+    // as decimal, but only when it actually looks like a height rather than a
+    // truncated hash or address.
+    if (/^\d+$/.test(query) || /^0x[0-9a-f]{1,15}$/i.test(query)) {
+      const height = BigInt(query);
+      if (height <= BigInt(Number.MAX_SAFE_INTEGER)) {
+        location.hash = `#/blocks/${height.toString()}`;
+        return;
+      }
     }
     toast('Search supports block numbers, transaction and block hashes, wallet addresses, and registered token contracts.', 'bad');
   } catch (err) {
