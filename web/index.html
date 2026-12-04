@@ -89,7 +89,7 @@
   .scan-overview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
   .scan-overview .card { min-width: 0; }
   .scan-overview .stat-value { overflow-wrap: anywhere; }
-  .scan-table-wrap { overflow-x: auto; }
+  .scan-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .scan-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
   .scan-token-name { display: flex; flex-direction: column; gap: 3px; }
   .scan-token-symbol { color: var(--muted); font-size: 12px; }
@@ -162,6 +162,7 @@
   .toast { background: #0d1018; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 13px; box-shadow: 0 20px 50px rgba(0, 0, 0, .5); }
   .toast.good { border-color: rgba(72, 213, 151, .4); }
   .toast.bad { border-color: rgba(255, 107, 129, .45); }
+  .toast.long { max-height: 40vh; overflow-y: auto; }
   .hero { padding: 26px 28px; border-radius: 20px; border: 1px solid var(--line); background: linear-gradient(160deg, rgba(32, 168, 91, .1), rgba(255, 255, 255, .02)); margin-bottom: 22px; }
   .hero-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 30px; align-items: center; }
   @media (max-width: 980px) { .hero-grid { grid-template-columns: 1fr; } }
@@ -660,6 +661,7 @@ const App = {
   blockCache: new Map(),
   timer: null,
   wallet: null,
+  walletModule: null,
   walletError: null,
 };
 
@@ -819,9 +821,13 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 
 function toast(msg, kind = '') {
-  const node = el(`<div class="toast ${kind}">${msg}</div>`);
+  // An error has to be readable by the person it concerns: a screen reader
+  // announces it as an alert, and it stays long enough to read and copy.
+  const role = kind === 'bad' ? 'alert' : 'status';
+  const node = el(`<div class="toast ${kind}" role="${role}">${msg}</div>`);
   document.getElementById('toasts').append(node);
-  setTimeout(() => node.remove(), kind === 'bad' ? 9000 : 5200);
+  if (node.scrollHeight > node.clientHeight) node.classList.add('long');
+  setTimeout(() => node.remove(), kind === 'bad' ? 12000 : 5200);
 }
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast('Copy is not available here', 'bad'); }
@@ -921,6 +927,36 @@ async function searchExplorer(value) {
 }
 
 /* -------------------------------------------------------------------- boot */
+/**
+ * Fetch the wallet bundle once.
+ *
+ * It is five megabytes and only needed when someone connects a wallet, so the
+ * import is shared rather than repeated and is started when the document goes
+ * idle instead of competing with the first render. Resolves to null if it
+ * cannot be loaded; App.walletError then explains why.
+ */
+const loadWalletModule = () => {
+  if (!App.walletModule) {
+    App.walletModule = import('./appkit.bundle.js')
+      .catch((err) => {
+        App.walletError = err;
+        console.warn('Wallet support could not be loaded:', err && err.message);
+        return null;
+      });
+  }
+  return App.walletModule;
+};
+const warmWalletBundle = () => {
+  if (App.wallet) return;
+  loadWalletModule();
+};
+if (typeof requestIdleCallback === 'function') {
+  requestIdleCallback(warmWalletBundle, { timeout: 4000 });
+} else {
+  setTimeout(warmWalletBundle, 1200);
+}
+
+
 async function boot() {
   const retryButton = document.getElementById('retryNode');
   retryButton.disabled = true;
@@ -953,9 +989,12 @@ async function boot() {
     retryButton.hidden = true;
     retryButton.disabled = false;
     retryButton.textContent = 'Retry connection';
-    App.walletReady = import('./appkit.bundle.js')
-      .then(({ initializeAppKit }) => {
-        App.wallet = initializeAppKit(App.net);
+    // Initialised after the network is known, and after the page is usable.
+    // A failure here degrades the connect button; it never blocks the explorer.
+    loadWalletModule()
+      .then((mod) => {
+        if (!mod) return;
+        App.wallet = mod.initializeAppKit(App.net);
         App.wallet.subscribeAccount((account) => {
           App.accounts = account?.isConnected && account.address ? [account.address] : [];
           renderWalletButton();
@@ -964,7 +1003,6 @@ async function boot() {
         const account = App.wallet.getAccount();
         App.accounts = account?.isConnected && account.address ? [account.address] : [];
         renderWalletButton();
-        return App.wallet;
       })
       .catch((err) => {
         App.walletError = err;
@@ -996,8 +1034,8 @@ async function boot() {
 /* ------------------------------------------------------------------ wallet */
 async function connectWallet() {
   try {
-    await App.walletReady;
-    if (!App.wallet) throw new Error(`Wallet connection is unavailable: ${App.walletError?.message || 'AppKit did not initialize.'}`);
+    await loadWalletModule();
+    if (!App.wallet) throw new Error(`Wallet connection is unavailable: ${App.walletError?.message || 'the wallet module did not initialize.'}`);
     App.wallet.open(App.accounts.length ? 'Account' : 'Connect');
   } catch (err) { toast(esc(err.message || String(err)), 'bad'); }
 }
@@ -1518,12 +1556,12 @@ async function viewCreate(view) {
 
   const forms = {
     erc20: () => `<div class="grid cols-2">
-        <div class="field"><label>Name</label><input id="f_name" placeholder="Community Coin" /></div>
-        <div class="field"><label>Symbol</label><input id="f_symbol" placeholder="CMC" maxlength="12" /></div>
-        <div class="field"><label>Decimals</label><input id="f_decimals" type="number" value="18" min="0" max="18" /></div>
-        <div class="field"><label>Initial supply</label><input id="f_supply" type="number" value="1000000" /></div>
-        <div class="field"><label>Maximum supply (0 = uncapped)</label><input id="f_max" type="number" value="0" /></div>
-        <div class="field"><label>Supply recipient (optional)</label><input id="f_recipient" placeholder="0x…" /></div>
+        <div class="field"><label for="f_name">Name</label><input id="f_name" placeholder="Community Coin" /></div>
+        <div class="field"><label for="f_symbol">Symbol</label><input id="f_symbol" placeholder="CMC" maxlength="12" /></div>
+        <div class="field"><label for="f_decimals">Decimals</label><input id="f_decimals" type="number" value="18" min="0" max="18" /></div>
+        <div class="field"><label for="f_supply">Initial supply</label><input id="f_supply" type="number" value="1000000" /></div>
+        <div class="field"><label for="f_max">Maximum supply (0 = uncapped)</label><input id="f_max" type="number" value="0" /></div>
+        <div class="field"><label for="f_recipient">Supply recipient (optional)</label><input id="f_recipient" placeholder="0x…" /></div>
       </div>
       <div class="row" style="margin-top:14px;gap:22px">
         <label class="row tiny" style="text-transform:none"><input type="checkbox" id="f_mint" style="width:auto" /> owner can mint more later</label>
@@ -1532,15 +1570,15 @@ async function viewCreate(view) {
       </div>
       <div class="notice bad hidden" id="f_warn"></div>`,
     erc721: () => `<div class="grid cols-2">
-        <div class="field"><label>Collection name</label><input id="f_name" placeholder="Lidex Punks" /></div>
-        <div class="field"><label>Symbol</label><input id="f_symbol" placeholder="FSP" maxlength="12" /></div>
-        <div class="field"><label>Max supply (0 = open)</label><input id="f_max" type="number" value="10000" /></div>
-        <div class="field"><label>Collection metadata URI</label><input id="f_uri" placeholder="ipfs://…" /></div>
+        <div class="field"><label for="f_name">Collection name</label><input id="f_name" placeholder="Lidex Punks" /></div>
+        <div class="field"><label for="f_symbol">Symbol</label><input id="f_symbol" placeholder="FSP" maxlength="12" /></div>
+        <div class="field"><label for="f_max">Max supply (0 = open)</label><input id="f_max" type="number" value="10000" /></div>
+        <div class="field"><label for="f_uri">Collection metadata URI</label><input id="f_uri" placeholder="ipfs://…" /></div>
       </div>
       <p class="tiny muted" style="margin-top:12px">Per-token metadata is stored on-chain as the string you set when minting, and it usually <em>references</em> external storage. If that gateway disappears, the token survives and the artwork reference breaks — pin what matters.</p>`,
     erc1155: () => `<div class="grid cols-2">
-        <div class="field"><label>Collection name</label><input id="f_name" placeholder="Lidex Passes" /></div>
-        <div class="field"><label>URI template ({id} is substituted)</label><input id="f_uri" value="ipfs://__CID__/{id}.json" /></div>
+        <div class="field"><label for="f_name">Collection name</label><input id="f_name" placeholder="Lidex Passes" /></div>
+        <div class="field"><label for="f_uri">URI template ({id} is substituted)</label><input id="f_uri" value="ipfs://__CID__/{id}.json" /></div>
       </div>
       <p class="tiny muted" style="margin-top:12px">One contract, many token types: use a supply of 1 for a single edition, or more for a fungible type inside the same collection.</p>`,
   };
@@ -1674,8 +1712,8 @@ async function viewAccount(view) {
         <div class="row" style="margin-top:10px"><button class="btn ghost" id="copyAddr">Copy</button><a class="btn ghost" href="#/address/${addr0}">View in explorer</a></div></div>
       <div class="card"><h3>Send LDX</h3>
         <div class="stack">
-          <div class="field"><label>To</label><input id="s_to" placeholder="0x…" /></div>
-          <div class="field"><label>Amount (LDX)</label><input id="s_amt" value="1" /></div>
+          <div class="field"><label for="s_to">To</label><input id="s_to" placeholder="0x…" /></div>
+          <div class="field"><label for="s_amt">Amount (LDX)</label><input id="s_amt" value="1" /></div>
           <button class="btn" id="s_btn">Send</button>
         </div>
       </div>
