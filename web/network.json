@@ -1,0 +1,28 @@
+{
+  "chainName": "Lidex Blockchain",
+  "chainId": "72122",
+  "networkId": 72122,
+  "rpcUrl": "https://rpc.lidex.tech",
+  "wsUrl": "https://ws.lidex.tech",
+  "currency": {
+    "name": "Lidex Coin",
+    "symbol": "LDX",
+    "decimals": 18
+  },
+  "explorerUrl": "https://explorer.lidex.tech",
+  "contracts": {
+    "asset_registry": "0xc817e79Af44B5907354573031Ac70f6e13fBA55b",
+    "erc20_factory": "0x23b61180E15B77118D9f042729CD69Fd391f4B89",
+    "erc721_factory": "0x9a23F1B2D90Dc58B68E31F7Cf0b477B0cB26985E",
+    "erc1155_factory": "0xe4A668F6f491E7e2eeF5557616cec12d26B69401",
+    "protocol_module": "0x00000000000000000000000000000000F5700001",
+    "community_pool": "0x00000000000000000000000000000000F5700002",
+    "validator_reward_pool": "0x00000000000000000000000000000000F5700003",
+    "vesting": "0x00000000000000000000000000000000F5700004",
+    "fee_collector": "0x00000000000000000000000000000000F5700005"
+  },
+  "faucet": {
+    "enabled": false
+  },
+  "minGasPrice": "1000000000"
+}
