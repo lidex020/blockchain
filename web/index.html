@@ -636,9 +636,9 @@
   </div>
 </footer>
 
-<footer class="site-footer" id="explorerFooter" hidden>
-  <p id="footerNote">Lidex is a proposed network. Everything on this screen is read from, or written through, the node serving this page. Nothing here is a financial offer, and LDX has no guaranteed value.</p>
-</footer>
+<!-- The element stays because route() toggles its `hidden` state; only the note
+     that used to sit inside it has been removed. -->
+<footer class="site-footer" id="explorerFooter" hidden></footer>
 
 <div class="toast-wrap" id="toasts" aria-live="polite"></div>
 
