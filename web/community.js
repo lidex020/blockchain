@@ -68,13 +68,15 @@
 
   function resourceCard(icon, title, description, key, availability, actionLabel) {
     const url = links.resources[key];
-    if (url && !/^https?:\/\//i.test(url) && (!url.startsWith('/') || url.startsWith('//'))) {
-      throw new Error(`Community resource link "${key}" must be HTTPS or a same-origin path.`);
+    // wss:// is allowed alongside https:// because the WebSocket endpoint is a
+    // real developer resource; it is still a secure scheme.
+    if (url && !/^(https|wss):\/\//i.test(url) && (!url.startsWith('/') || url.startsWith('//'))) {
+      throw new Error(`Community resource link "${key}" must be HTTPS, WSS or a same-origin path.`);
     }
     const action = url
-      ? `<a class="community-resource-action" href="${escapeHtml(url)}"${/^https?:\/\//i.test(url) ? ' target="_blank" rel="noopener noreferrer"' : ''}>${actionLabel} <span aria-hidden="true">↗</span></a>`
+      ? `<a class="community-resource-action" href="${escapeHtml(url)}"${/^(https|wss):\/\//i.test(url) ? ' target="_blank" rel="noopener noreferrer"' : ''}>${actionLabel} <span aria-hidden="true">↗</span></a>`
       : `<span class="community-resource-action unavailable">${availability}</span>`;
-    const statusClass = availability === 'Available' ? ' available' : ' conditional';
+    const statusClass = ['Available', 'Live'].includes(availability) ? ' available' : ' conditional';
     return `<article class="card community-card community-resource-card">
       <div class="community-resource-top"><div class="community-icon" aria-hidden="true">${icon}</div><span class="community-resource-status${statusClass}">${availability}</span></div>
       <h3>${title}</h3><p>${description}</p>${action}
@@ -212,12 +214,12 @@
         <a class="btn" href="#community-resources" data-community-scroll="community-resources">Explore developer resources <span aria-hidden="true">↓</span></a>
         <a class="btn ghost" href="#community-developer-programme" data-community-scroll="community-developer-programme">Apply to Build on Lidex <span aria-hidden="true">→</span></a>
       </div>
-      <p class="community-resource-note">Resource availability is identified on each card. No public RPC endpoint or hosted documentation portal is currently configured here.</p>
+      <p class="community-resource-note">Mainnet is live: chain ID 72122, public RPC and WebSocket endpoints, and a running explorer. Configuration values below are the ones the network actually serves.</p>
     </section>
     <nav class="community-dev-nav" aria-label="Developer page sections">
       <a href="#community-build" data-community-scroll="community-build">What you can build</a><a href="#community-resources" data-community-scroll="community-resources">Documentation &amp; network</a>
       <a href="#community-contracts" data-community-scroll="community-contracts">Smart contracts</a><a href="#community-tools" data-community-scroll="community-tools">Tools &amp; APIs</a>
-      <a href="#community-guides" data-community-scroll="community-guides">Tutorials</a><a href="#community-testnet" data-community-scroll="community-testnet">Testnet</a>
+      <a href="#community-guides" data-community-scroll="community-guides">Tutorials</a><a href="#community-rpc" data-community-scroll="community-rpc">JSON-RPC</a>
       <a href="#community-grants" data-community-scroll="community-grants">Grants</a><a href="#community-support" data-community-scroll="community-support">Community support</a>
     </nav>
     <section class="community-section" id="community-build">
@@ -232,12 +234,17 @@
       </div>
     </section>
     <section class="community-section" id="community-resources">
-      ${sectionHeading('Developer documentation', 'A dedicated documentation destination is planned. Until it is published, use the resources below and check each availability label.')}
+      ${sectionHeading('Network configuration', 'Point any EVM tooling at these values. They are served by the live network, and network.json exposes the same data as JSON.')}
       <div class="community-grid two">
-        ${resourceCard('▤', 'Lidex developer documentation', 'Guides and reference documentation for developing on Lidex.', 'documentation', 'Not published', 'Open documentation')}
-        ${resourceCard('◈', 'Network configuration', 'The running node can serve its network name, chain ID, RPC and WebSocket URLs, currency, and contract addresses from its configuration endpoint. Values depend on that node.', 'rpcConfig', 'Node-dependent', 'View node configuration')}
-        ${resourceCard('↗', 'Public RPC endpoint', 'No shared public RPC endpoint is configured in this portal. Use the network configuration from your own authorized Lidex node.', 'rpcEndpoint', 'Not published', 'Open RPC endpoint')}
+        ${resourceCard('◈', 'network.json', 'Machine-readable configuration: chain id, RPC and WebSocket origins, currency, the protocol parameters, and every system contract address. Read this at runtime instead of hardcoding values.', 'rpcConfig', 'Live', 'View network.json')}
+        ${resourceCard('↗', 'Public RPC endpoint', 'JSON-RPC over HTTPS, POST only. Serves the eth, net, web3 and fs namespaces. Rate limited per client; larger batches are rejected.', 'rpcEndpoint', 'Live', 'Open RPC endpoint')}
+        ${resourceCard('⌁', 'WebSocket endpoint', 'Subscriptions at /ws on wss://ws.lidex.tech — eth_subscribe for new heads and logs. Use this instead of polling for real-time data.', 'apiWebSocket', 'Live', 'Open WebSocket')}
+        ${resourceCard('▷', 'Block explorer', 'Browse blocks, transactions, accounts, validators and tokens. The explorer also hosts the token and NFT studio.', 'explorer', 'Live', 'Open explorer')}
       </div>
+      <div class="community-command"><span>Chain ID</span><code>72122</code><span>EIP-155 chain id, also reported as 0x119ba</span></div>
+      <div class="community-command"><span>RPC</span><code>https://rpc.lidex.tech</code><span>POST JSON-RPC</span></div>
+      <div class="community-command"><span>WebSocket</span><code>wss://ws.lidex.tech/ws</code><span>eth_subscribe</span></div>
+      <div class="community-command"><span>Health</span><code>https://api.lidex.tech/health</code><span>GET, reports height and sync state</span></div>
     </section>
     <section class="community-section" id="community-contracts">
       ${sectionHeading('Smart contract development', 'Contract source files are available in the repository. A dedicated Solidity guide and deployment walkthrough are not published yet.')}
@@ -246,12 +253,25 @@
         ${resourceCard('⇧', 'Deployment guide', 'Step-by-step Lidex-specific deployment instructions are still being prepared.', 'deploymentGuide', 'In development', 'Open deployment guide')}
       </div>
     </section>
+    <section class="community-section" id="community-rpc">
+      ${sectionHeading('JSON-RPC methods', 'The standard EVM namespaces plus an fs namespace for protocol data that no EVM method exposes. Anything that speaks JSON-RPC to Ethereum works here unchanged.')}
+      <div class="community-grid two">
+        <article class="card community-card"><h3>eth</h3><p class="tiny">Standard EVM methods, including <span class="mono">chainId</span>, <span class="mono">blockNumber</span>, <span class="mono">getBalance</span>, <span class="mono">getCode</span>, <span class="mono">call</span>, <span class="mono">estimateGas</span>, <span class="mono">gasPrice</span>, <span class="mono">feeHistory</span>, <span class="mono">getLogs</span>, <span class="mono">getProof</span>, <span class="mono">sendRawTransaction</span> and the block, transaction and receipt getters.</p></article>
+        <article class="card community-card"><h3>net / web3</h3><p class="tiny"><span class="mono">net_version</span>, <span class="mono">net_listening</span>, <span class="mono">net_peerCount</span>, <span class="mono">web3_clientVersion</span>.</p></article>
+        <article class="card community-card"><h3>fs — protocol data</h3><p class="tiny"><span class="mono">fs_status</span>, <span class="mono">fs_params</span>, <span class="mono">fs_genesis</span>, <span class="mono">fs_supply</span>, <span class="mono">fs_supplyAudit</span>, <span class="mono">fs_validators</span>, <span class="mono">fs_validator</span>, <span class="mono">fs_stakingParams</span>, <span class="mono">fs_delegations</span>, <span class="mono">fs_rewards</span>, <span class="mono">fs_evidence</span>, <span class="mono">fs_assets</span>, <span class="mono">fs_asset</span>, <span class="mono">fs_account</span>, <span class="mono">fs_addressTransactions</span>, <span class="mono">fs_blocks</span>, <span class="mono">fs_mempool</span>, <span class="mono">fs_communityRound</span>.</p></article>
+        <article class="card community-card"><h3>Guidance</h3><p class="tiny">Read <span class="mono">fs_params</span> for gas limits, minimum gas price and staking constants rather than hardcoding them. Use <span class="mono">eth_chainId</span> to verify you are on 72122 before sending anything. Writes go through <span class="mono">eth_sendRawTransaction</span> — the endpoint does not hold keys.</p></article>
+      </div>
+      <div class="community-command"><span>Try it</span><code>curl -s -X POST https://rpc.lidex.tech/ -H &#39;content-type: application/json&#39; -d &#39;{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}&#39;</code><span>Returns {"result":"0x119ba"}</span></div>
+    </section>
     <section class="community-section" id="community-tools">
-      ${sectionHeading('Developer tools and APIs', 'The source repository and local devnet command are available. No standalone SDK package or hosted API reference is linked here.')}
+      ${sectionHeading('Tooling', 'Source, documentation and operational notes. There is no published SDK package; use any Ethereum library against the RPC endpoint.')}
       <div class="community-grid">
-        ${resourceCard('⌥', 'Lidex source repository', 'Explore node, CLI, wallet, explorer, and integration source code.', 'developerRepository', 'Available', 'Open GitHub repository')}
-        ${resourceCard('⌁', 'JSON-RPC API reference', 'The node implements EVM JSON-RPC methods. A dedicated, public API reference is not published yet.', 'apiDocumentation', 'In development', 'Open API reference')}
-        ${resourceCard('⌘', 'SDKs and integrations', 'No separately published Lidex SDK or integration package is listed yet.', 'sdk', 'Not published', 'Explore SDKs')}
+        ${resourceCard('⌥', 'Source repository', 'Node, CLI, wallet, explorer and integration source. Includes the ABCI application and the CometBFT deployment scripts.', 'developerRepository', 'Available', 'Open GitHub repository')}
+        ${resourceCard('⌘', 'SDKs and integrations', 'No Lidex-specific SDK is published. Standard Ethereum libraries — ethers, web3.py, viem — work against the RPC endpoint with no changes.', 'sdk', 'Use any EVM library', 'Open repository')}
+        ${resourceCard('▧', 'Validator operations', 'Key ceremony, node identity, single-host topology, recovery and the operational notes for running validators.', 'validatorOperations', 'Available', 'Read validator notes')}
+        ${resourceCard('◈', 'Network and domain deployment', 'How the public surface is laid out: DNS, TLS, nginx routing and the loopback-only consensus ports behind it.', 'networkDoc', 'Available', 'Read deployment notes')}
+        ${resourceCard('⚑', 'Recovery and benchmarks', 'Chain recovery procedure and measured throughput and latency figures.', 'recoveryDoc', 'Available', 'Read recovery note')}
+        ${resourceCard('ϟ', 'Benchmarks', 'EVM read and write benchmark methodology and results.', 'benchmarksDoc', 'Available', 'Read benchmarks')}
       </div>
     </section>
     <section class="community-section" id="community-guides">
@@ -261,13 +281,15 @@
         ${resourceCard('▧', 'Validator operations', 'Validator operation notes are available in the repository documentation.', 'validatorOperations', 'Available', 'Read validator notes')}
       </div>
     </section>
-    <section class="community-section" id="community-testnet">
-      ${sectionHeading('Testnet resources', 'The repository provides scripts for creating and running a local development network. A shared public testnet is not configured in this portal.')}
+    <section class="community-section" id="community-contracts-list">
+      ${sectionHeading('System contracts', 'Deployed at genesis and owned by the protocol. Read the live addresses from network.json; the values below are the current Mainnet deployment.')}
       <div class="community-grid two">
-        ${resourceCard('⚒', 'Local development network', 'Start the project’s local devnet with the existing npm script. This is a local development environment, not a public testnet.', 'localDevnetGuide', 'Available', 'View devnet launcher')}
-        ${resourceCard('◎', 'Shared testnet', 'No public testnet chain configuration, RPC endpoint, or faucet is linked here.', 'sharedTestnet', 'Not published', 'View testnet details')}
+        <article class="card community-card"><h3>Asset registry</h3><p class="tiny mono">0xc817e79Af44B5907354573031Ac70f6e13fBA55b</p><p class="tiny">Tracks every asset created through a factory. Ownership is held by the protocol module, so the factory set cannot be changed by any keyholder.</p></article>
+        <article class="card community-card"><h3>Factories</h3><p class="tiny">ERC-20, ERC-721 and ERC-1155 creation contracts. Calling <span class="mono">createToken</span> or <span class="mono">createCollection</span> deploys a new contract and registers it.</p></article>
+        <article class="card community-card"><h3>Protocol accounts</h3><p class="tiny">Bonding and staking use <span class="mono">0x…F5700001</span>. The community pool, validator reward pool, vesting and fee collector are <span class="mono">F5700002</span>–<span class="mono">F5700005</span>. These hold coin but run no code by design.</p></article>
+        <article class="card community-card"><h3>Creating assets</h3><p class="tiny">Encode a call to the factory, or use the studio in the explorer. Deployment costs gas at the network minimum gas price; check <span class="mono">fs_params</span> for the current floor.</p></article>
       </div>
-      <div class="community-command"><span>Local devnet</span><code>npm run devnet</code><span>Run from the project repository.</span></div>
+      <div class="community-command"><span>Local development</span><code>npm run devnet</code><span>Run a private network from the repository</span></div>
     </section>
     <section class="community-section" id="community-grants">
       ${sectionHeading('Developer grants and rewards', 'Applications are reviewed under programme eligibility, verification, available budget, milestones, and approval. Applying does not guarantee funding or a reward.')}

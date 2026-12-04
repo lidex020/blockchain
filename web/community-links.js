@@ -17,7 +17,11 @@ window.LIDEX_COMMUNITY_LINKS = Object.freeze({
   resources: Object.freeze({
     documentation: '',
     rpcConfig: '/network.json',
-    rpcEndpoint: '',
+    rpcEndpoint: 'https://rpc.lidex.tech',
+    apiRpc: 'https://rpc.lidex.tech',
+    apiWebSocket: 'https://ws.lidex.tech',
+    apiHealth: 'https://api.lidex.tech/health',
+    explorer: 'https://explorer.lidex.tech',
     solidityContracts: 'https://github.com/lidex020/blockchain/tree/main/contracts',
     developerRepository: 'https://github.com/lidex020/blockchain',
     deploymentGuide: '',
@@ -27,5 +31,8 @@ window.LIDEX_COMMUNITY_LINKS = Object.freeze({
     localDevnetGuide: 'https://github.com/lidex020/blockchain/blob/main/scripts/start-devnet.js',
     sharedTestnet: '',
     validatorOperations: 'https://github.com/lidex020/blockchain/blob/main/docs/VALIDATOR-OPS.md',
+    networkDoc: 'https://github.com/lidex020/blockchain/blob/main/docs/DOMAIN-DEPLOYMENT.md',
+    recoveryDoc: 'https://github.com/lidex020/blockchain/blob/main/docs/RECOVERY-NOTE.md',
+    benchmarksDoc: 'https://github.com/lidex020/blockchain/blob/main/docs/BENCHMARKS.md',
   }),
 });
