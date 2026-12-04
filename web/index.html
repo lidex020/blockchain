@@ -664,7 +664,10 @@ const App = {
 };
 
 const RPC_TIMEOUT_MS = 10_000;
-const rpc = async (method, params = []) => {
+// Methods that change state. A retry is only safe for calls that do not, and
+// fs_faucet is the one such method the page invokes directly.
+const RPC_NOT_IDEMPOTENT = new Set(['fs_faucet', 'eth_sendRawTransaction']);
+const rpcOnce = async (method, params = []) => {
   let res;
   try {
     res = await fetch((App.net?.rpcUrl || '') + '/', {
@@ -675,7 +678,9 @@ const rpc = async (method, params = []) => {
     });
   } catch (err) {
     if (err.name === 'TimeoutError' || err.name === 'AbortError') {
-      throw new Error(`${method} did not respond within ${RPC_TIMEOUT_MS / 1000}s. Check that the RPC endpoint is reachable, then retry.`);
+      const timeout = new Error(`${method} did not respond within ${RPC_TIMEOUT_MS / 1000}s. Check that the RPC endpoint is reachable, then retry.`);
+      timeout.transient = true;
+      throw timeout;
     }
     throw err;
   }
@@ -691,8 +696,32 @@ const rpc = async (method, params = []) => {
     const contentType = res.headers.get('content-type') || 'unknown content type';
     throw new Error(`${method} expected a JSON-RPC response but received ${contentType}: ${body.trim().slice(0, 160) || '(empty response)'}`);
   }
-  if (json.error) throw new Error(json.error.message || JSON.stringify(json.error));
+  if (json.error) {
+    const err = new Error(json.error.message || JSON.stringify(json.error));
+    err.rpcCode = json.error.code;
+    throw err;
+  }
   return json.result;
+};
+
+/**
+ * One retry for a read that failed at the transport level.
+ *
+ * A phone that loses a bar for two seconds, or a gateway that recycles a
+ * worker, makes a single fetch fail on a call that would succeed immediately
+ * afterwards. Retrying once turns that into a slightly slow page instead of an
+ * error card. Method errors (a reverted call, bad parameters) and state
+ * changing methods are never retried.
+ */
+const rpc = async (method, params = []) => {
+  try {
+    return await rpcOnce(method, params);
+  } catch (err) {
+    const transient = err.transient === true || err instanceof TypeError || /HTTP 5\d\d/.test(err.message || '');
+    if (!transient || RPC_NOT_IDEMPOTENT.has(method)) throw err;
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    return rpcOnce(method, params);
+  }
 };
 
 const UNIT = 10n ** 18n;
