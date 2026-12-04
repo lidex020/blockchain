@@ -193,6 +193,18 @@ function createCometRpcHost({ chain, genesis, publicUrls, rpcRateLimit }) {
     peerCount() {
       return 0;
     },
+    /**
+     * CometBFT owns peer management in ABCI mode; this process has no libp2p
+     * node, so there are no peers to report. The method has to exist because
+     * the `fs_status` handler reaches for it unconditionally
+     * (src/rpc.js: `this.node?.peerStatus()`), and a missing method there is a
+     * TypeError that surfaces to clients as
+     * "this.node?.peerStatus is not a function" -- which looks like a frontend
+     * fault but is the node failing to answer fs_status at all.
+     */
+    peerStatus() {
+      return [];
+    },
     isSyncing() {
       return false;
     },
