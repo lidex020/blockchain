@@ -883,7 +883,12 @@ async function route() {
   }
   clearInterval(App.timer);
 }
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => {
+  route();
+  // route() clears the heartbeat when a view is open; coming back to the
+  // landing page has to restart it, or the figures freeze at last boot.
+  if (!location.hash.startsWith('#/')) startHeartbeat(App.lastSupply);
+});
 document.getElementById('scanSearchForm').addEventListener('submit', (event) => {
   event.preventDefault();
   searchExplorer(document.getElementById('scanSearchInput').value);
@@ -927,6 +932,48 @@ async function searchExplorer(value) {
 }
 
 /* -------------------------------------------------------------------- boot */
+/**
+ * Keep the landing figures honest.
+ *
+ * The landing page says "Block <height>" next to a live dot. Fetched once at
+ * boot, that number freezes: a visitor who leaves the tab open sees a height
+ * from an hour ago presented as the current one. route() clears App.timer on
+ * every navigation, so the interval only runs while the explorer is closed.
+ */
+const startHeartbeat = (initialSupply) => {
+  clearInterval(App.timer);
+  if (location.hash.startsWith('#/')) return;
+  let supply = initialSupply;
+  App.timer = setInterval(async () => {
+    if (document.hidden || location.hash.startsWith('#/')) return;
+    try {
+      const status = await rpc('fs_status');
+      const heightEl = document.getElementById('landingHeight');
+      if (heightEl && status?.height !== undefined) heightEl.textContent = fmtNum(status.height);
+      // Supply changes only at distribution boundaries; read it every few
+      // ticks rather than on every heartbeat.
+      App.ticks = (App.ticks ?? 0) + 1;
+      if (App.ticks % 6 === 0) supply = await rpc('fs_supply').catch(() => supply);
+      if (supply) App.lastSupply = supply;
+      const footerEl = document.getElementById('landingFooterStatus');
+      if (footerEl && supply) footerEl.textContent = `${fmtNum(status.validators)} validators · ${fmtLdx(supply.totalIssued, 0)} LDX issued`;
+      const pillEl = document.getElementById('netStatus');
+      if (pillEl) { pillEl.classList.add('live'); pillEl.classList.remove('down'); pillEl.textContent = `chain ${App.net.chainId} · live`; }
+    } catch (err) {
+      // A missed heartbeat is not a disconnection. Only a run of failures is.
+      App.missedBeats = (App.missedBeats ?? 0) + 1;
+      console.warn('heartbeat missed:', err && err.message);
+      if (App.missedBeats >= 3) {
+        const pillEl = document.getElementById('netStatus');
+        if (pillEl) { pillEl.classList.remove('live'); pillEl.classList.add('down'); pillEl.textContent = 'node unreachable'; }
+      }
+      return;
+    }
+    App.missedBeats = 0;
+  }, 12_000);
+};
+
+
 /**
  * Fetch the wallet bundle once.
  *
@@ -981,11 +1028,13 @@ async function boot() {
     document.getElementById('landingNodeState').textContent = 'Connected to live node';
     document.getElementById('landingChainId').textContent = App.net.chainId;
     document.getElementById('landingHeight').textContent = fmtNum(status.height);
+    App.lastSupply = supply;
     document.getElementById('landingFooterStatus').textContent =
       `${fmtNum(status.validators)} validators · ${fmtLdx(supply.totalIssued, 0)} LDX issued`;
     document.getElementById('netStatus').classList.add('live');
     document.getElementById('netStatus').textContent = `chain ${App.net.chainId} · live`;
     document.getElementById('connectBtn').onclick = connectWallet;
+    startHeartbeat(supply);
     retryButton.hidden = true;
     retryButton.disabled = false;
     retryButton.textContent = 'Retry connection';
