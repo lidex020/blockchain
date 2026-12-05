@@ -1,0 +1,30 @@
+# LIDEX Mainnet liveness watchdog.
+#
+# Runs mainnet-watchdog.sh on a schedule. The script is read-only by default:
+# it reports and exits non-zero, it does not start or stop anything. Failures
+# show up as failed unit state, which is what a monitoring agent or
+# `systemctl --failed` picks up.
+#
+# Enable:
+#   sudo cp deploy/systemd/lidex-watchdog-mainnet.{service,timer} /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now lidex-watchdog-mainnet.timer
+#
+# Check the most recent result:
+#   systemctl status lidex-watchdog-mainnet.service
+#   journalctl -u lidex-watchdog-mainnet.service -n 40
+[Unit]
+Description=LIDEX Mainnet liveness watchdog (height must keep advancing)
+After=network.target
+
+[Service]
+Type=oneshot
+# ---repair opts in to starting a validator that systemd reports as inactive.
+# Remove it to make this strictly a monitor. It is set here because a clean
+# external stop (the 2026-12-04 outage) is otherwise never recovered from
+# automatically. It never stops anything and never touches chain data.
+ExecStart=/usr/bin/env bash /workspaces/lidex/deploy/scripts/mainnet-watchdog.sh --repair
+# A watchdog that hangs is as bad as no watchdog; the script's own curls are
+# capped at 5s so this only fires if something pathological happens.
+TimeoutStartSec=60
+Nice=10

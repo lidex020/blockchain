@@ -1,13 +1,17 @@
 # Systemd template unit: one CometBFT validator instance per network on a host.
 #
-# %i is the instance name, e.g. "mainnet-v1" for /srv/lidex/mainnet/instances/v1.
+# %i is the instance DIRECTORY name under /srv/lidex/<network>/instances/,
+# i.e. "v1", "v2", ... The network already appears in the unit name, so it must
+# not appear again in %i: "lidex-validator-mainnet@mainnet-v1.service" would
+# resolve EnvironmentFile=/srv/lidex/mainnet/instances/mainnet-v1/instance.env,
+# which does not exist and fails the unit at start.
 #
 # Every port comes from the instance.env file written by multi-host-init.sh, so
 # ports are defined in exactly one place. All binds are loopback-only: P2P and
 # RPC are consensus transport and MUST stay private (nginx fronts the public
 # surface, never these ports).
 #
-#   sudo systemctl enable --now lidex-validator-mainnet@mainnet-v1.service
+#   sudo systemctl enable --now lidex-validator-mainnet@v1.service
 
 [Unit]
 Description=LIDEX CometBFT validator instance (%i)

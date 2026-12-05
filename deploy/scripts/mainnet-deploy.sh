@@ -36,6 +36,20 @@ log() { printf '==> %s\n' "$*"; }
 warn() { printf '    WARNING: %s\n' "$*" >&2; }
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 2; }
 
+# This script deploys the SINGLE-HOST topology: one CometBFT on
+# $BASEDIR/cometbft driving one ABCI app on $BASEDIR/abci, ports 26656-26658.
+#
+# A host provisioned with multi-host-init.sh instead has per-validator
+# instances under $BASEDIR/instances/v1..vN, each with its own ports, and is
+# deployed by multi-host-deploy.sh. Running THIS script on such a host starts a
+# second CometBFT using the same consensus key as one of the instances, pointed
+# at an ABCI socket that does not exist. That is a double-sign risk on a chain
+# that slashes for it, and it is exactly how this network once sat frozen with
+# no P2P port open. Refuse instead of trying.
+if [[ -d "$BASEDIR/instances/v1" ]]; then
+  fail "this host is a multi-host topology ($BASEDIR/instances/v1 exists). Use deploy/scripts/multi-host-deploy.sh, not this single-host deploy: running this would start a duplicate consensus key and an orphan ABCI socket."
+fi
+
 # Is a TCP port in the LISTEN state?
 port_listening() {
   ss -ltn 2>/dev/null | awk 'NR>1 {print $4}' | grep -qE "[:.]$1\$"

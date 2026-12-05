@@ -217,8 +217,8 @@ will not be counted in the commit.
 **Logs**
 
 ```bash
-journalctl -u lidex-validator-mainnet@mainnet-v1.service -f
-journalctl -u lidex-abci-mainnet@mainnet-v1.service -f
+journalctl -u lidex-validator-mainnet@v1.service -f
+journalctl -u lidex-abci-mainnet@v1.service -f
 ```
 
 ## Exposing the public endpoints
