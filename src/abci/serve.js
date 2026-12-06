@@ -177,7 +177,75 @@ async function broadcastToComet(cometRpcUrl, rawTx, fetchImpl = fetch) {
  * (src/http.js). CometBFT owns P2P and consensus, so peer endpoints are
  * disabled and peer/sync metrics report the local head.
  */
-function createCometRpcHost({ chain, genesis, publicUrls, rpcRateLimit }) {
+function createCometRpcHost({ chain, genesis, publicUrls, rpcRateLimit, cometRpcUrl }) {
+  // CometBFT owns P2P: this process is the ABCI application and has no libp2p
+  // node of its own, so the only truthful peer count is the one CometBFT
+  // reports. These used to be hardcoded (0 and []), which made the explorer
+  // print "0 connected peers" above a fully connected four-validator set.
+  //
+  // The explorer polls these, so answers are cached briefly: a status page that
+  // queries every node on every refresh is load the network does not need, and
+  // a peer count is not interestingly different 2 seconds later.
+  const PEER_CACHE_MS = 2000;
+  const peerCache = { at: 0, count: null, peers: [], inFlight: null };
+  const cometBase = cometRpcUrl ? String(cometRpcUrl).replace(/\/$/, '') : null;
+
+  async function queryCometNetInfo(fetchImpl = fetch) {
+    if (!cometBase) return null;
+    const response = await fetchImpl(`${cometBase}/net_info`, {
+      method: 'GET',
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!response.ok) throw new Error(`CometBFT net_info returned HTTP ${response.status}`);
+    const body = await response.json();
+    if (body?.error) throw new Error(`CometBFT net_info failed: ${body.error.message ?? JSON.stringify(body.error)}`);
+    return body?.result ?? null;
+  }
+
+  /**
+   * Refresh the cached peer view. Never throws: a CometBFT RPC that will not
+   * answer is an operator-visible condition, and the caller has to be able to
+   * distinguish "no peers" from "cannot tell". `null` means unknown, which is
+   * what the explorer renders as "peer count unavailable".
+   */
+  function refreshPeers(fetchImpl = fetch) {
+    const now = Date.now();
+    if (now - peerCache.at < PEER_CACHE_MS) return peerCache.inFlight;
+    peerCache.at = now;
+    peerCache.inFlight = queryCometNetInfo(fetchImpl)
+      .then((result) => {
+        // A null result means there was nothing to ask (no CometBFT URL
+        // configured), which is "unknown", NOT "zero peers". Treating an
+        // absent answer as an empty array is how a stubbed zero creeps back in.
+        if (result === null || result === undefined) return peerCache.count;
+        const peers = Array.isArray(result.peers) ? result.peers : [];
+        peerCache.count = Number.isSafeInteger(result.n_peers) ? result.n_peers : peers.length;
+        peerCache.peers = peers.map((peer) => ({
+          id: peer?.node_info?.id ?? null,
+          moniker: peer?.node_info?.moniker ?? null,
+          address: peer?.remote_address ?? null,
+          isOutbound: Boolean(peer?.is_outbound),
+        }));
+        return peerCache.count;
+      })
+      .catch((error) => {
+        log.warn('could not read peer count from CometBFT; reporting unknown rather than zero', {
+          err: error.message,
+          cometRpcUrl: cometBase,
+        });
+        // Distinguish unknown from zero. A stale-but-real previous reading is
+        // better than either lie, so keep it if we have one.
+        if (peerCache.count === null) peerCache.peers = [];
+        return peerCache.count;
+      });
+    return peerCache.inFlight;
+  }
+
+  // Start the first refresh eagerly so the first explorer load after start-up
+  // does not report "unknown" purely because nothing has asked yet.
+  if (cometBase) refreshPeers().catch(() => {});
+
   const host = {
     chain,
     genesis,
@@ -190,8 +258,10 @@ function createCometRpcHost({ chain, genesis, publicUrls, rpcRateLimit }) {
     faucet: null,
     rpcRateLimit: Number(rpcRateLimit ?? PROTOCOL.rpcRateLimit),
     rateCounters: new Map(),
+    refreshPeers,
     peerCount() {
-      return 0;
+      refreshPeers().catch(() => {});
+      return peerCache.count;
     },
     /**
      * CometBFT owns peer management in ABCI mode; this process has no libp2p
@@ -203,7 +273,9 @@ function createCometRpcHost({ chain, genesis, publicUrls, rpcRateLimit }) {
      * fault but is the node failing to answer fs_status at all.
      */
     peerStatus() {
-      return [];
+      // See peerCount above: this is CometBFT's view of the mesh, not a stub.
+      refreshPeers().catch(() => {});
+      return peerCache.peers;
     },
     isSyncing() {
       return false;
@@ -229,11 +301,15 @@ function createCometRpcHost({ chain, genesis, publicUrls, rpcRateLimit }) {
 }
 
 async function startCometRpc({ chain, genesis, app, args, config }) {
+  // Resolved before the host is built: the host needs it to answer peer
+  // questions, and it must be the same URL the mempool bridge uses.
+  const cometRpcUrl = args['comet-rpc-url'] ?? process.env.LIDEX_COMET_RPC_URL ?? 'http://127.0.0.1:26657';
   const host = createCometRpcHost({
     chain,
     genesis,
     publicUrls: config.publicUrls,
     rpcRateLimit: args['rpc-rate-limit'] ?? process.env.LIDEX_RPC_RATE_LIMIT,
+    cometRpcUrl,
   });
 
   if (genesis.faucet?.enabled && args['faucet-key']) {
@@ -246,7 +322,7 @@ async function startCometRpc({ chain, genesis, app, args, config }) {
     });
   }
 
-  const cometRpcUrl = args['comet-rpc-url'] ?? process.env.LIDEX_COMET_RPC_URL ?? 'http://127.0.0.1:26657';
+  // cometRpcUrl is resolved above, before the host is constructed.
   chain.pool.onAccepted = (raw) => {
     broadcastToComet(cometRpcUrl, raw).catch((error) => {
       log.warn('CometBFT mempool bridge failed; transaction is admitted locally but may not be proposed', {
