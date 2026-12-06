@@ -148,7 +148,7 @@ function main(argv = process.argv.slice(2)) {
   }
 
   const blockers = [];
-  if (!iconPath) blockers.push('no --icon-cid: pin web/lidex-logo.png to IPFS and re-run, or submit without an icon (the repository allows it)');
+  if (!iconPath) blockers.push('no --icon-cid: pin web/brand/lidex-network-512.png to IPFS and re-run, or submit without an icon (the repository allows it)');
   if (!explorers.length) blockers.push('no explorer URL');
 
   const summary = {

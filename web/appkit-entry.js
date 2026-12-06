@@ -7,12 +7,19 @@ const PROJECT_ID = '695ebda6ed80941214ed0cb7499b92fd';
 export function initializeAppKit(network) {
   const chainId = Number(network.chainId);
   const explorerUrl = network.explorerUrl || `${location.origin}/`;
+  // Network mark for the chain row, coin mark for the currency row. A
+  // wallet lists the chain and its currency separately, so one image for
+  // both is how a chain ends up showing a coin as its network identity.
+  const networkIcon = network.iconUrl || `${location.origin}/brand/lidex-network-512.png`;
+  const coinIcon = `${location.origin}/brand/ldx-coin-512.png`;
   const chain = defineChain({
     id: chainId,
     caipNetworkId: `eip155:${chainId}`,
     chainNamespace: 'eip155',
     name: 'Lidex',
+    chainImages: { [chainId]: networkIcon },
     nativeCurrency: {
+      iconUrl: coinIcon,
       name: 'Lidex Coin',
       symbol: network.currency?.symbol || 'LDX',
       decimals: network.currency?.decimals ?? 18,
@@ -33,7 +40,7 @@ export function initializeAppKit(network) {
       name: 'Lidex',
       description: 'Lidex explorer and asset studio',
       url: location.origin,
-      icons: [`${location.origin}/lidex-logo.png`],
+      icons: [networkIcon],
     },
     features: {
       analytics: false,

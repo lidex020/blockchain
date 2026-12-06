@@ -27,8 +27,14 @@ async function run(suite) {
     // than a failing unit. This checks the frontend only references artwork
     // that is actually in the tree and reachable once web/ is installed.
     await suite.test('the frontend references only brand assets that exist', async () => {
-      const html = fs.readFileSync(path.resolve(__dirname, '..', 'web', 'index.html'), 'utf8');
-      const refs = [...html.matchAll(/(?:src="|href="|url\(")(brand\/[^")]+)/g)].map((m) => m[1]);
+      // Both the page and the wallet-connect bundle, because the bundle is a
+      // build artifact: stale artwork can survive a source edit unnoticed.
+      const sources = ['index.html', 'appkit.bundle.js'].map((n) => path.resolve(__dirname, '..', 'web', n));
+      const refs = [];
+      for (const file of sources) {
+        const text = fs.readFileSync(file, 'utf8');
+        refs.push(...[...text.matchAll(/(?:src="|href="|url\("|\/)(brand\/[a-z0-9-]+\.png)/g)].map((m) => m[1]));
+      }
       assert(refs.length > 0, 'the frontend references no brand asset at all');
       for (const rel of new Set(refs)) {
         assert(fs.existsSync(path.resolve(__dirname, '..', 'web', rel)), `missing ${rel}`);
