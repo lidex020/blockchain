@@ -111,6 +111,34 @@ chmod 0755 "$DEST"
 chmod 0644 "$DEST/index.html" 2>/dev/null || true
 ok "permissions set"
 
+# Readable is not the same as reachable. multi-host-init.sh creates
+# $BASE_DIR as 0750 lidex:lidex, and nginx workers run as www-data (or nginx),
+# so every parent directory needs the execute bit for "other". Without it nginx
+# cannot stat index.html at all and answers 503 -- the exact status the map
+# returns when the bundle is missing, which sends you looking in the wrong place.
+# Only traversal is granted (751, not 755): $BASE_DIR contains ceremony/ with
+# the validator keys, and nginx has no business listing it.
+WEB_USER="$(ps -o user= -C nginx 2>/dev/null | sort -u | grep -v '^root$' | head -n1 || true)"
+WEB_USER="${WEB_USER:-www-data}"
+blocked=""
+p="$DEST"
+while [[ "$p" != "/" && "$p" != "." ]]; do
+  p="$(dirname "$p")"
+  if ! sudo -u "$WEB_USER" test -x "$p" 2>/dev/null; then
+    blocked="$p"
+    break
+  fi
+done
+
+if [[ -n "$blocked" ]]; then
+  warn "$WEB_USER cannot traverse $blocked"
+  warn "the explorer will answer 503 (Permission denied in the nginx error log)"
+  warn "fix with traversal only, which keeps the directory unlistable:"
+  warn "    sudo chmod 751 $blocked"
+else
+  ok "$WEB_USER can traverse the path to $DEST"
+fi
+
 echo ""
 log "explorer files installed"
 printf '    directory  %s\n' "$DEST"
