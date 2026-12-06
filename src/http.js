@@ -61,6 +61,7 @@ function networkDescriptor(host, req) {
     minGasPrice: host.chain.params.minGasPrice ?? FEES.minGasPrice,
     slip44: CHAIN.slip44,
     shortName: CHAIN.name,
+    iconUrl: CHAIN.iconUrl,
   });
 }
 

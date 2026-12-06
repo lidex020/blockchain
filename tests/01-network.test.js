@@ -23,6 +23,36 @@ const GENESIS = path.resolve(__dirname, '..', 'data', 'testnet', 'genesis.json')
 async function run(suite) {
   const net = await TestNetwork.create({ genesisPath: GENESIS, validators: 4 });
   try {
+    // Branding is shipped as files, so a typo is a 404 on a live site rather
+    // than a failing unit. This checks the frontend only references artwork
+    // that is actually in the tree and reachable once web/ is installed.
+    await suite.test('the frontend references only brand assets that exist', async () => {
+      const html = fs.readFileSync(path.resolve(__dirname, '..', 'web', 'index.html'), 'utf8');
+      const refs = [...html.matchAll(/(?:src="|href="|url\(")(brand\/[^")]+)/g)].map((m) => m[1]);
+      assert(refs.length > 0, 'the frontend references no brand asset at all');
+      for (const rel of new Set(refs)) {
+        assert(fs.existsSync(path.resolve(__dirname, '..', 'web', rel)), `missing ${rel}`);
+      }
+    });
+
+    await suite.test('the descriptor publishes an HTTPS network icon, not an IPFS icon stem', async () => {
+      const { buildNetworkDescriptor } = require('../src/network-descriptor');
+      const d = buildNetworkDescriptor({
+        chainId: 72122n,
+        chainName: 'Lidex Blockchain',
+        rpcUrl: 'https://rpc.lidex.tech',
+        explorerUrl: 'https://explorer.lidex.tech',
+        currency: { name: 'Lidex Coin', symbol: 'LDX', decimals: 18 },
+        iconUrl: constants.CHAIN.iconUrl,
+      });
+      // iconUrl is the fetchable artwork; icon belongs to the registry, which
+      // takes an IPFS stem and rejects a URL. Writing a URL into icon produces
+      // a submission that looks complete and is not.
+      assert(/^https:\/\//.test(d.iconUrl), `iconUrl is not HTTPS: ${d.iconUrl}`);
+      assert(d.icon === null, 'icon must be left for the registry generator to set');
+      assert(!/ipfs/.test(d.iconUrl), 'iconUrl must be a plain HTTPS URL');
+    });
+
     await suite.test('four validators reach agreement and advance together', async () => {
       await net.advance(4);
       const head = net.assertConverged('advance');

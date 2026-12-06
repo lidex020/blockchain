@@ -12,7 +12,12 @@
 <meta property="og:description" content="Lidex is an independent, EVM-compatible blockchain with a live explorer, LDX network data, and tools to create tokens and NFTs." />
 <meta name="twitter:card" content="summary" />
 <meta name="twitter:domain" content="lidex.tech" />
-<link rel="icon" type="image/png" href="lidex-logo.png" />
+<link rel="icon" type="image/png" sizes="64x64" href="brand/lidex-network-64.png" />
+<link rel="apple-touch-icon" sizes="256x256" href="brand/lidex-network-256.png" />
+<meta property="og:image" content="https://explorer.lidex.tech/brand/lidex-network-512.png" />
+<meta property="og:image:width" content="512" />
+<meta property="og:image:height" content="512" />
+<meta name="twitter:image" content="https://explorer.lidex.tech/brand/lidex-network-512.png" />
 <style>
   /* Self-contained on purpose: the app must render even when it is opened
      straight from disk or inside a sandboxed preview with no network access. */
@@ -109,6 +114,9 @@
   .grid.aside { grid-template-columns: 1.15fr .85fr; align-items: start; }
   @media (max-width: 980px) { .grid.cols-4, .grid.cols-3, .grid.cols-2, .grid.aside { grid-template-columns: 1fr; } }
   .stat-label { color: var(--dim); font-size: 11.5px; text-transform: uppercase; letter-spacing: .12em; }
+  /* Native currency mark: the official LDX roundel, sized to the label
+     so it reads as a unit suffix rather than decoration. */
+  .coin-mark { width: 15px; height: 15px; vertical-align: -3px; margin-right: 5px; }
   .stat-value { font-size: 25px; font-weight: 650; letter-spacing: -.02em; margin-top: 6px; font-variant-numeric: tabular-nums; }
   .stat-sub { color: var(--muted); font-size: 12.5px; margin-top: 4px; }
   .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -168,7 +176,7 @@
   .hero { padding: 26px 28px; border-radius: 20px; border: 1px solid var(--line); background: linear-gradient(160deg, rgba(32, 168, 91, .1), rgba(255, 255, 255, .02)); margin-bottom: 22px; }
   .hero-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 30px; align-items: center; }
   @media (max-width: 980px) { .hero-grid { grid-template-columns: 1fr; } }
-  .orb-art { width: 190px; height: 190px; margin-left: auto; background: url("lidex-logo.png") center / contain no-repeat; filter: drop-shadow(0 0 30px rgba(32, 168, 91, .35)); }
+  .orb-art { width: 190px; height: 190px; margin-left: auto; background: url("brand/lidex-network-512.png") center / contain no-repeat; filter: drop-shadow(0 0 30px rgba(32, 168, 91, .35)); }
   @media (max-width: 980px) { .orb-art { margin: 0; width: 130px; height: 130px; } }
   .hidden { display: none !important; }
   .num { font-variant-numeric: tabular-nums; }
@@ -192,7 +200,7 @@
   .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 12px rgba(72, 213, 151, .7); }
   .landing-live.down .live-dot { background: var(--bad); box-shadow: 0 0 12px rgba(255, 107, 129, .7); }
   .landing-art { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-  .landing-sphere { position: absolute; top: 112px; right: 29%; width: 164px; height: 164px; background: url("lidex-logo.png") center / contain no-repeat; filter: drop-shadow(0 0 30px rgba(32, 168, 91, .5)); }
+  .landing-sphere { position: absolute; top: 112px; right: 29%; width: 164px; height: 164px; background: url("brand/lidex-network-512.png") center / contain no-repeat; filter: drop-shadow(0 0 30px rgba(32, 168, 91, .5)); }
   .landing-orbit { position: absolute; width: 1600px; height: 620px; left: 50%; bottom: -486px; transform: translateX(-50%) rotate(-4deg); border: 2px solid transparent; border-top-color: rgba(129, 227, 168, .8); border-radius: 50%; box-shadow: 0 -10px 32px rgba(32, 168, 91, .4); }
   .landing-features { border-bottom: 1px solid var(--line); }
   .landing-feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); padding: 38px 0; }
@@ -485,7 +493,7 @@
 
 <header class="site-header landing-header" id="landingHeader">
   <a class="brand" href="/">
-    <img class="brand-logo" src="lidex-logo.png" alt="" />
+    <img class="brand-logo" src="brand/lidex-network-256.png" alt="" />
     <span class="brand-text"><strong>LIDEX</strong><small>Blockchain</small></span>
   </a>
   <nav class="landing-nav" aria-label="Main navigation">
@@ -499,7 +507,7 @@
 
 <header class="site-header" id="explorerHeader" hidden>
   <a class="brand" href="#/">
-    <img class="brand-logo" src="lidex-logo.png" alt="" />
+    <img class="brand-logo" src="brand/lidex-network-256.png" alt="" />
     <span class="brand-text"><strong>LIDEXSCAN</strong><small>Blockchain Explorer</small></span>
   </a>
   <nav class="tabs" id="tabs">
@@ -521,7 +529,7 @@
 
 <header class="site-header community-header" id="communityHeader" hidden>
   <a class="brand" href="#/community">
-    <img class="brand-logo" src="lidex-logo.png" alt="" />
+    <img class="brand-logo" src="brand/lidex-network-256.png" alt="" />
     <span class="brand-text"><strong>LIDEX</strong><small>Community</small></span>
   </a>
   <nav aria-label="Main navigation">
@@ -1537,7 +1545,8 @@ async function viewNetwork(view) {
     ${card('Height', fmtNum(status.height), `${fmtNum(status.txCount)} transactions in total`)}
     ${card('Block time', blockTime, 'target interval set by consensus')}
     ${card('Validators', fmtNum(status.validators), peerCount === null ? 'peer count unavailable' : `${fmtNum(peerCount)} connected peers`)}
-    ${card('LDX issued', `${fmtLdx(supply.totalIssued, 0)}`, `${fmtLdx(supply.burned, 4)} burned`)}
+    ${card('LDX issued', `${fmtLdx(supply.totalIssued, 0)}`, `${fmtLdx(supply.burned, 4)} burned`,
+      '<img class="coin-mark" src="brand/ldx-coin-128.png" alt="" />LDX issued')}
   </div>
 
   <div class="grid cols-2">
@@ -1553,7 +1562,10 @@ async function viewNetwork(view) {
   ${networkSettingsCard()}`;
   wireNetworkButtons();
 }
-const card = (label, value, sub) => `<div class="card"><div class="stat-label">${esc(label)}</div><div class="stat-value num">${value}</div><div class="stat-sub">${sub ?? ''}</div></div>`;
+// `label` is escaped; `labelHtml` is for a label that carries a mark of its
+// own (the LDX roundel) and is inserted as markup. Keeping them separate
+// means a chain-supplied string can never reach the unescaped path.
+const card = (label, value, sub, labelHtml) => `<div class="card"><div class="stat-label">${labelHtml ?? esc(label)}</div><div class="stat-value num">${value}</div><div class="stat-sub">${sub ?? ''}</div></div>`;
 
 function blocksTable(blocks) {
   if (!blocks?.length) return '<p class="tiny muted">No blocks yet.</p>';

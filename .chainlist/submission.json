@@ -17,6 +17,13 @@
     "chainIdOnTheWire": "0x119ba"
   },
   "blockers": [
-    "no --icon-cid: pin web/lidex-logo.png to IPFS and re-run, or submit without an icon (the repository allows it)"
-  ]
+    "no --icon-cid: the registry's _data/icons takes an IPFS CID, not a URL. Pin web/brand/lidex-network-512.png, then re-run scripts/export-chainlist-entry.js --icon-cid <cid> --icon-size 512x512",
+    "single RPC operator: the registry expects a chain not to depend on one host",
+    "live-chain probes must pass at submission time: https://rpc.lidex.tech must answer and the explorer must serve, so submission waits on block production"
+  ],
+  "branding": {
+    "networkIcon": "https://explorer.lidex.tech/brand/lidex-network-512.png",
+    "coinIcon": "https://explorer.lidex.tech/brand/ldx-coin-512.png",
+    "note": "served from the explorer vhost; the apex/www hosts are not on this VPS"
+  }
 }

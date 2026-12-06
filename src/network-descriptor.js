@@ -80,6 +80,13 @@ function buildNetworkDescriptor(input) {
     explorerUrl,
     blockExplorerUrls: [explorerUrl],
     infoURL: input.infoURL || 'https://lidex.tech/',
+    // Two different things, deliberately not one field. `iconUrl` is where a
+    // wallet or a directory can fetch the artwork over HTTPS. `icon` is the
+    // stem of the file in ethereum-lists/chains `_data/icons`, and the
+    // registry rejects a URL in that slot. Conflating them produces a
+    // submission that looks complete and is not.
+    iconUrl: input.iconUrl ?? null,
+    icon: input.icon ?? null,
     features,
     contracts: input.contracts ?? {},
     faucet: input.faucet ?? { enabled: false },

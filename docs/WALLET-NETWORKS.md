@@ -23,6 +23,12 @@ reads the static site are told the same thing.
 | `blockExplorerUrls` | EIP-3085 | `["https://explorer.lidex.tech"]` |
 | `slip44` | wallets, hardware signers | `721` |
 | `features` | fee estimation | EIP-155, EIP-1559 |
+| `iconUrl` | wallets, explorers, directories | `https://explorer.lidex.tech/brand/lidex-network-512.png` |
+
+`iconUrl` is artwork over HTTPS. It is deliberately **not** the `icon` field:
+ethereum-lists/chains stores icons in `_data/icons` as IPFS CIDs and rejects a
+URL in that slot. `icon` therefore stays `null` in this descriptor and is set
+only by the generator that produces a real registry submission with a CID.
 
 `hexChainId` and `caip2` are derived from `chainId`, never stored separately, so a
 chain id cannot exist in two formats that disagree.
@@ -127,3 +133,54 @@ for all of them.
 Listing submission is a pull request against a third-party repository and a review
 by its maintainers. The generated file and the pre-flight checks are automated;
 the submission itself is an action on GitHub.
+
+## 8. Official brand assets
+
+Two marks, two jobs. They are not interchangeable: the network mark identifies
+the chain, the coin mark identifies the native currency.
+
+| Asset | Identifies | Served at |
+|---|---|---|
+| `lidex-network-512.png` | the LIDEX network | `https://explorer.lidex.tech/brand/lidex-network-512.png` |
+| `lidex-network-256.png` | headers, apple-touch-icon | `https://explorer.lidex.tech/brand/lidex-network-256.png` |
+| `lidex-network-64.png` | favicon | `https://explorer.lidex.tech/brand/lidex-network-64.png` |
+| `ldx-coin-512.png` | the LDX native currency | `https://explorer.lidex.tech/brand/ldx-coin-512.png` |
+| `ldx-coin-128.png` | inline currency marks | `https://explorer.lidex.tech/brand/ldx-coin-128.png` |
+
+They live in `web/brand/` and reach production through the existing
+`deploy/scripts/mainnet-deploy-explorer.sh`, which copies everything in `web/`
+into the nginx root. No new vhost, no new service.
+
+The explorer host is used because it is the only `lidex.tech` host on the VPS
+with a document root; the apex and `www` are served elsewhere.
+
+Wallet artwork constraints that shaped these files:
+
+- **square**, because MetaMask and the registry crop to a square;
+- **transparent background**, because a black square renders as a black tile on
+  a light UI - the supplied coin artwork was opaque black and is flood-filled to
+  alpha here, corners only, so the disc edge and its highlight are untouched;
+- **≤250 KB**, the registry's limit for `_data/icons`.
+
+### What a wallet logo actually requires
+
+MetaMask has no API that installs a network logo. Adding a network through
+`wallet_addEthereumChain` shows a generic identicon; the real mark appears only
+once the chain is listed in ethereum-lists/chains, whose `icon` field MetaMask
+bundles. So "MetaMask branding" is not a client-side call - it is
+`.chainlist/eip155-72122.json` plus `_data/icons/lidex.json` with an IPFS CID.
+Until then the HTTPS assets above serve the website, the explorer, and any
+wallet that reads `iconUrl` from `/network.json`.
+
+### Registry submission status
+
+Prepared, not submitted. Outstanding:
+
+1. **IPFS CID.** `_data/icons/lidex.json` takes `ipfs://<cid>`, not a URL. Pin
+   `web/brand/lidex-network-512.png` and run `scripts/export-chainlist-entry.js`
+   with `--icon-cid <cid> --icon-size 512x512`.
+2. **A second, independent RPC operator.** The registry's review expects a chain
+   not to depend on one host; LIDEX currently serves one.
+3. **Live-chain verification.** The `checkedBeforeSubmitting` probes in
+   `.chainlist/submission.json` must pass at submission time, so submission has
+   to wait until the chain is producing blocks again.
