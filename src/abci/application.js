@@ -463,27 +463,63 @@ class ABCIApplication {
     }
   }
 
+  /**
+   * Read the journal as a stream of records, one line at a time.
+   *
+   * `readFileSync` + `split('\n')` held the whole journal as a string and again
+   * as an array of lines before a single block was replayed. At ~78k blocks
+   * that is several hundred MB of avoidable garbage on top of the execution
+   * working set, and recovery died with "Ineffective mark-compacts near heap
+   * limit" against a 2 GB cap. Only one line plus a 1 MB read buffer is held
+   * now.
+   *
+   * Validation and failure behaviour are deliberately identical: a missing
+   * trailing newline is a torn final record, malformed JSON names its line, an
+   * out-of-sequence height is inconsistent, and nothing is ever repaired in
+   * place.
+   */
   readJournal() {
     if (!fs.existsSync(this.stateFile)) return [];
-    const raw = fs.readFileSync(this.stateFile, 'utf8');
-    if (raw && !raw.endsWith('\n')) {
-      throw new Error(`ABCI state journal ${this.stateFile} has a torn final record; preserve the file and diagnose a separate copy`);
-    }
     const records = [];
-    for (const [index, line] of raw.split('\n').entries()) {
-      if (!line) continue;
-      let record;
-      try {
-        record = JSON.parse(line);
-      } catch {
-        throw new Error(`ABCI state journal ${this.stateFile} has malformed record ${index + 1}; preserve the file and diagnose a separate copy`);
+    const fd = fs.openSync(this.stateFile, 'r');
+    try {
+      const buf = Buffer.allocUnsafe(1024 * 1024);
+      let carry = '';
+      let lineNumber = 0;
+      const consume = (line) => {
+        lineNumber += 1;
+        if (!line) return;
+        let record;
+        try {
+          record = JSON.parse(line);
+        } catch {
+          throw new Error(`ABCI state journal ${this.stateFile} has malformed record ${lineNumber}; preserve the file and diagnose a separate copy`);
+        }
+        if (!Number.isSafeInteger(record.height) || record.height !== records.length + 1 || !Array.isArray(record.txs) || !Array.isArray(record.commitVotes)) {
+          throw new Error(`ABCI state journal ${this.stateFile} is inconsistent at record ${lineNumber}; preserve the file and diagnose a separate copy`);
+        }
+        records.push(record);
+      };
+      for (;;) {
+        const read = fs.readSync(fd, buf, 0, buf.length, null);
+        if (read <= 0) break;
+        carry += buf.toString('utf8', 0, read);
+        let newline = carry.indexOf('\n');
+        while (newline !== -1) {
+          consume(carry.slice(0, newline));
+          carry = carry.slice(newline + 1);
+          newline = carry.indexOf('\n');
+        }
       }
-      if (!Number.isSafeInteger(record.height) || record.height !== records.length + 1 || !Array.isArray(record.txs) || !Array.isArray(record.commitVotes)) {
-        throw new Error(`ABCI state journal ${this.stateFile} is inconsistent at record ${index + 1}; preserve the file and diagnose a separate copy`);
+      // Anything left over means the file did not end in a newline: a torn
+      // final record, which must fail rather than be replayed.
+      if (carry.length) {
+        throw new Error(`ABCI state journal ${this.stateFile} has a torn final record; preserve the file and diagnose a separate copy`);
       }
-      records.push(record);
+      return records;
+    } finally {
+      fs.closeSync(fd);
     }
-    return records;
   }
 
   voteInfoFromRecord(record) {
