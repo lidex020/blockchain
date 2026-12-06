@@ -7,6 +7,9 @@ const { ethers } = require('ethers');
 
 const { LidexBlock } = require('../block');
 const { evmHeaderFields } = require('../chain');
+const { createLogger } = require('../logger');
+
+const log = createLogger('abci-app');
 
 const BLOCK_ID_FLAG_ABSENT = 1;
 const BLOCK_ID_FLAG_COMMIT = 2;
@@ -339,7 +342,20 @@ class ABCIApplication {
         misbehavior: request.misbehavior,
       });
       return { status: 1 };
-    } catch {
+    } catch (error) {
+      // Rejecting is correct, but rejecting silently is not. CometBFT reports
+      // this as "state machine rejected a proposed block ... prevoting nil
+      // err=null", which names no cause, and every validator rejecting for the
+      // same reason leaves the chain stuck with nothing in either log to
+      // explain it. Keep the reason here; a rejected proposal is a
+      // consensus-visible event and someone will have to diagnose it.
+      log.error('rejected a proposed block', {
+        height: request.height,
+        round: request.round,
+        txs: (request.txs ?? []).length,
+        err: error?.message ?? String(error),
+        stack: error?.stack ? String(error.stack).split('\n').slice(0, 3).join(' | ') : undefined,
+      });
       return { status: 2 };
     }
   }
