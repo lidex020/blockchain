@@ -219,7 +219,7 @@ class ABCIApplication {
       return null;
     }
     const active = this.activeMappings(this.chain.protocol.staking.activeSet());
-    const byAddress = new Map(active.map((entry) => [entry.mapping.cometAddress, entry]));
+    const activeByAddress = new Map(active.map((entry) => [entry.mapping.cometAddress, entry]));
     const votes = commitInfo?.votes;
     // Do NOT require a vote from every validator. CometBFT's decided_last_commit
     // carries only the validators that voted at the previous height; one that
@@ -235,14 +235,33 @@ class ABCIApplication {
     if (!Array.isArray(votes)) {
       throw new Error('ABCI decided_last_commit is missing its vote list');
     }
+    // The commit describes the validator set at the PREVIOUS height, which is
+    // not necessarily the set computed here. This app returns an empty
+    // validator list from InitChain and never pushes a ValidatorUpdate, so the
+    // set CometBFT holds is frozen at genesis while the set that follows stake
+    // and jail status moves underneath it. A validator jailed by the very block
+    // being simulated is therefore absent from `active` and still present in
+    // the commit -- which is exactly how this network halted at 78484:
+    // validator-2 missed 50 blocks, was jailed and slashed to 100 bps, the
+    // app's set dropped to three, and every later proposal was rejected
+    // because its commit still carried validator-2's vote.
+    //
+    // Votes are therefore matched against the validator mapping registry, which
+    // covers every validator CometBFT can legitimately have, rather than
+    // against the current active set. An address with no mapping at all is
+    // still a hard error: only a mapped validator may appear in a commit.
     let signedPower = 0n;
     const signers = [];
     const seen = new Set();
+    // Quorum is computed over every validator that is active now or that voted
+    // in this commit, so a validator dropping out of the active set cannot
+    // shrink the denominator and make a weak commit look strong.
+    const quorumPower = new Map(active.map((entry) => [entry.mapping.cometAddress, entry.power]));
     for (const vote of votes) {
       const validator = vote.validator ?? {};
       const address = hex(validator.address);
-      const mapped = byAddress.get(address);
-      if (!mapped || seen.has(address)) {
+      const mapping = this.mappingsByCometAddress.get(address);
+      if (!mapping || seen.has(address)) {
         // Name the offending value. "unknown or duplicate" on its own sent an
         // operator hunting in the wrong place: it does not say WHICH address,
         // whether it was a duplicate or an unknown one, or what the active set
@@ -250,23 +269,29 @@ class ABCIApplication {
         // a mapping problem.
         throw new Error(
           `ABCI commit contains an unknown or duplicate CometBFT validator address: ` +
-          `address=0x${address} ${mapped ? 'is a duplicate vote' : 'is not in the active set'}; ` +
-          `active=[${[...byAddress.keys()].join(',')}]; voted=[${votes.map((v) => hex(v.validator?.address)).join(',')}]`
+          `address=0x${address} ${mapping ? 'is a duplicate vote' : 'has no LIDEX validator mapping'}; ` +
+          `active=[${[...activeByAddress.keys()].join(',')}]; voted=[${votes.map((v) => hex(v.validator?.address)).join(',')}]`
         );
       }
       seen.add(address);
       const power = BigInt(validator.votingPower?.toString?.() ?? validator.votingPower ?? 0);
-      if (power !== mapped.power) throw new Error(`CometBFT voting power differs from LIDEX for validator ${mapped.mapping.operator}`);
+      const activeEntry = activeByAddress.get(address);
+      if (activeEntry) {
+        // A validator still in the set must also agree on power, which is the
+        // one place a mapping and a live chain can be compared cheaply.
+        if (power !== activeEntry.power) throw new Error(`CometBFT voting power differs from LIDEX for validator ${activeEntry.mapping.operator}`);
+      }
+      if (!quorumPower.has(address)) quorumPower.set(address, power);
       const flag = Number(vote.blockIdFlag ?? 0);
       if (![BLOCK_ID_FLAG_ABSENT, BLOCK_ID_FLAG_COMMIT, BLOCK_ID_FLAG_NIL].includes(flag)) {
         throw new Error('ABCI commit contains an unknown block ID flag');
       }
       if (flag === BLOCK_ID_FLAG_COMMIT) {
         signedPower += power;
-        signers.push(mapped.mapping.operator);
+        signers.push(mapping.operator);
       }
     }
-    const totalPower = active.reduce((sum, entry) => sum + entry.power, 0n);
+    const totalPower = [...quorumPower.values()].reduce((sum, power) => sum + power, 0n);
     const quorum = (totalPower * 2n) / 3n + 1n;
     if (signedPower < quorum) throw new Error('ABCI previous-height commit does not contain a CometBFT quorum');
     return signers;

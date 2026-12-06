@@ -113,6 +113,48 @@ async function closeContext(context, server) {
 async function run(suite) {
   suite.describe('ABCI++ socket, Comet validator mapping, and EthereumJS execution');
 
+  // The network halted at 78484 because a validator jailed by the block being
+  // simulated was absent from the app's active set and still present in that
+  // block's commit, so every proposal was rejected forever. Unjailing it needs
+  // a transaction, and no blocks were being produced: a deadlock. This is a
+  // pure unit test of the vote matcher, so it does not need a running network.
+  await suite.test('accepts a previous-height commit that contains a just-jailed validator', async () => {
+    const { ABCIApplication } = require('../src/abci/application');
+    // hex() returns unprefixed hex, which is what the mapping keys hold.
+    const key = (b) => Buffer.alloc(20, b).toString('hex');
+    const op = (i) => '0x' + String(i).repeat(40);
+    const app = Object.create(ABCIApplication.prototype);
+    app.mappingsByCometAddress = new Map();
+    [11, 22, 33, 44].forEach((b, i) => {
+      app.mappingsByCometAddress.set(key(b), { operator: op(i + 1), cometAddress: key(b), power: 100n });
+    });
+    // Validator 2 has just been jailed, so the active set holds three.
+    const actives = [1, 3, 4].map((i) => ({ operator: op(i), consensusAddress: key([11, 22, 33, 44][i - 1]), power: 100n }));
+    app.chain = { protocol: { staking: { activeSet: () => actives } } };
+    app.activeMappings = function map(set) {
+      return set.map((v) => ({
+        mapping: this.mappingsByCometAddress.get(key([11, 22, 33, 44][Number(v.operator.slice(3, 4)) - 1])),
+        power: BigInt(v.power),
+      }));
+    };
+    const vote = (b, flag = 2) => ({ validator: { address: Buffer.alloc(20, b), votingPower: 100n }, blockIdFlag: flag });
+
+    const signers = app.signersFromCommit({ votes: [vote(11), vote(22), vote(33), vote(44)] }, 78485);
+    assertEqual(signers.length, 4, 'a jailed validator that still voted is counted');
+    const three = app.signersFromCommit({ votes: [vote(11), vote(33), vote(44)] }, 78485);
+    assertEqual(three.length, 3, 'three of four still reaches quorum');
+
+    // Safety properties are unchanged: an unmapped address, a duplicate, a
+    // sub-quorum commit and an all-nil commit are all still refused.
+    await assertRejects(() => Promise.resolve(app.signersFromCommit({ votes: [vote(11), vote(99)] }, 78485)), /has no LIDEX validator mapping/);
+    await assertRejects(() => Promise.resolve(app.signersFromCommit({ votes: [vote(11), vote(11)] }, 78485)), /duplicate/);
+    await assertRejects(() => Promise.resolve(app.signersFromCommit({ votes: [vote(11)] }, 78485)), /does not contain a CometBFT quorum/);
+    await assertRejects(
+      () => Promise.resolve(app.signersFromCommit({ votes: [vote(11, 1), vote(22, 1), vote(33, 1), vote(44, 1)] }, 78485)),
+      /does not contain a CometBFT quorum/
+    );
+  });
+
   await suite.test('restricts unauthenticated ABCI transport to loopback', async () => {
     assertEqual(parseListenAddress('tcp://127.0.0.1:26658').host, '127.0.0.1', 'IPv4 loopback bind');
     assertEqual(parseListenAddress('tcp://[::1]:26658').host, '::1', 'IPv6 loopback bind');
