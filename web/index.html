@@ -1262,15 +1262,21 @@ const walletChainParams = () => {
   const chainId = BigInt(net.chainId);
   const hexChainId = `0x${chainId.toString(16)}`;
   const rpcUrl = net.rpcUrl || (net.rpcUrls && net.rpcUrls[0]);
-  const explorerUrl = net.explorerUrl || (net.blockExplorerUrls && net.blockExplorerUrls[0]) || `${location.origin}/`;
+  const explorerUrl = net.explorerUrl || (net.blockExplorerUrls && net.blockExplorerUrls[0]);
   if (!rpcUrl) throw new Error('The node has not reported an RPC URL, so a wallet cannot be pointed at it.');
+  // No fallback to this origin: the chain's explorer is not wherever this page
+  // happens to be served from, and a wallet that records the wrong explorer
+  // keeps it until the user edits it by hand.
+  if (!explorerUrl) throw new Error('The node has not reported a block explorer, so a wallet cannot be configured.');
+  const chainName = net.chainName || net.name;
+  if (!chainName) throw new Error('The node has not reported the network name, so a wallet cannot be configured.');
   const currency = net.nativeCurrency || net.currency || {};
   if (!currency.symbol || currency.decimals === undefined) {
     throw new Error('The node has not reported the native currency, so a wallet cannot be configured.');
   }
   return {
     chainId: hexChainId,
-    chainName: net.chainName || 'Lidex Blockchain',
+    chainName,
     nativeCurrency: {
       name: currency.name || currency.symbol,
       symbol: currency.symbol,
