@@ -6,14 +6,26 @@
 # The backend is the ABCI process for one instance of the single-host Mainnet
 # set (lidex-abci-mainnet@v1). EVM JSON-RPC lives on that process's --rpc-port,
 # so it inherits the chain state of the validator it fronts; there is no
-# separate node to address. Requires= targets the templated unit instance
-# directly, because unit dependencies on a template do not resolve.
+# separate node to address. Dependencies target the templated unit instance
 
 [Unit]
 Description=LIDEX public API gateway (Mainnet)
 After=network.target lidex-abci-mainnet@v1.service
-Wants=network.target
-Requires=lidex-abci-mainnet@v1.service
+Wants=network.target lidex-abci-mainnet@v1.service
+# Wants=, deliberately NOT Requires=.
+#
+# Requires= propagates stops and failures in one direction: stopping or failing
+# the required unit tears down the one that requires it. With the app in a crash
+# loop during a memory incident, systemd took this gateway down with it, and the
+# public site answered "node connection unavailable" while the chain itself was
+# fine. Restarting the app did not bring the gateway back, because a dependency
+# only acts when the unit starts - recovery needed a human to notice.
+#
+# Wants= still starts the backend alongside the gateway and still orders this
+# unit after it, which is all that is actually required here. The gateway
+# already fails closed and returns an error when its backend is unreachable, so
+# it does not need the app's lifetime as a precondition - and it must not lose
+# its own lifetime because of it.
 
 [Service]
 Type=simple
@@ -34,7 +46,7 @@ ExecStart=/usr/bin/node /workspaces/lidex/src/gateway.js \
   --network ${LIDEX_NETWORK} \
   --cors-origin ${LIDEX_CORS_ORIGINS} \
   --rate-limit ${LIDEX_GATEWAY_RATE_LIMIT}
-Restart=on-failure
+Restart=always
 RestartSec=5
 PrivateTmp=true
 NoNewPrivileges=true
