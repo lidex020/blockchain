@@ -221,8 +221,19 @@ class ABCIApplication {
     const active = this.activeMappings(this.chain.protocol.staking.activeSet());
     const byAddress = new Map(active.map((entry) => [entry.mapping.cometAddress, entry]));
     const votes = commitInfo?.votes;
-    if (!Array.isArray(votes) || votes.length !== active.length) {
-      throw new Error('ABCI decided_last_commit must account for every validator in the previous LIDEX active set');
+    // Do NOT require a vote from every validator. CometBFT's decided_last_commit
+    // carries only the validators that voted at the previous height; one that
+    // was down is simply absent. Requiring votes.length === active.length made
+    // a single missed vote reject every subsequent proposal forever, which is
+    // exactly how this network halted at height 78484: v1's app was stopped, it
+    // missed one round, and from then on no validator could accept a block.
+    //
+    // Consensus safety is enforced by the quorum test further down (signed
+    // power must exceed 2/3 of the active set) and by per-vote validation
+    // (known address, exact voting power, valid block-id flag, no duplicates).
+    // Those are the properties that matter; a full turnout is not one of them.
+    if (!Array.isArray(votes)) {
+      throw new Error('ABCI decided_last_commit is missing its vote list');
     }
     let signedPower = 0n;
     const signers = [];
