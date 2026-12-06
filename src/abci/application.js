@@ -242,7 +242,18 @@ class ABCIApplication {
       const validator = vote.validator ?? {};
       const address = hex(validator.address);
       const mapped = byAddress.get(address);
-      if (!mapped || seen.has(address)) throw new Error('ABCI commit contains an unknown or duplicate CometBFT validator address');
+      if (!mapped || seen.has(address)) {
+        // Name the offending value. "unknown or duplicate" on its own sent an
+        // operator hunting in the wrong place: it does not say WHICH address,
+        // whether it was a duplicate or an unknown one, or what the active set
+        // actually contains. All three are needed to tell a bad vote apart from
+        // a mapping problem.
+        throw new Error(
+          `ABCI commit contains an unknown or duplicate CometBFT validator address: ` +
+          `address=0x${address} ${mapped ? 'is a duplicate vote' : 'is not in the active set'}; ` +
+          `active=[${[...byAddress.keys()].join(',')}]; voted=[${votes.map((v) => hex(v.validator?.address)).join(',')}]`
+        );
+      }
       seen.add(address);
       const power = BigInt(validator.votingPower?.toString?.() ?? validator.votingPower ?? 0);
       if (power !== mapped.power) throw new Error(`CometBFT voting power differs from LIDEX for validator ${mapped.mapping.operator}`);
