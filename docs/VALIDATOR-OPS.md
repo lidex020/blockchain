@@ -138,6 +138,67 @@ therefore takes longer as the chain grows; `docs/RECOVERY-NOTE.md` covers the
 procedure and the archive. State snapshots are not implemented, so a node that
 falls far behind is recovered by replay rather than by state sync.
 
+## Restarting an ABCI app at high block height
+
+Measured on 2026-12-06 at ~78,500 blocks, and the numbers are the point:
+
+| Item | Value |
+| --- | --- |
+| one ABCI app, steady state RSS | 1.9 – 2.1 GB |
+| v8 heap cap in the unit (`NODE_OPTIONS`) | 2048 MB |
+| three running apps | ~4.6 GB |
+| host RAM | 7.9 GB |
+| swap | 4 GB, 2.3 GB of it in use |
+| **ABCI journal** (`abci/abci/blocks.jsonl`) | **43 MB** |
+
+**Memory is the state working set, not the journal.** A restart replays
+`blocks.jsonl` from genesis through the EVM executor because the state trie is
+never persisted, so the process needs to hold the whole trie in RAM. At 78.5k
+blocks that exceeds the 2048 MB cap and the process dies with
+`Ineffective mark-compacts near heap limit`, roughly 20 minutes in, having never
+bound its RPC port. `Restart=on-failure` then retries, so it crash-loops.
+
+Do not read the journal size as evidence that replay is cheap. 43 MB of input
+produces ~2 GB of resident state.
+
+### Do not start a fourth app while three are running
+
+Each app needs ~2 GB. There is no configuration that makes four fit. A start
+attempt that succeeds in starting will likely get one of the *running* apps
+OOM-killed instead, and a killed app cannot be restarted — restarting it needs
+the memory that is not there. Prefer, in order:
+
+1. **More RAM on the host.** Removes the constraint permanently. Requires a
+   deliberate reboot, done when the network can be paused.
+2. **State snapshots.** Removes the replay-from-genesis cost entirely. Not
+   implemented; see `docs/RECOVERY-NOTE.md`.
+3. **Swap headroom only** (e.g. a second swapfile). Buys time against the
+   kernel OOM killer. Does **not** make a fourth app fit and does not fix a
+   restart that already exceeds the cap.
+
+### Quorum margin
+
+Four validators at 100,000 power each; quorum is 266,667. **Three signers is
+one above the line, with no margin.** With one app down you are at exactly
+3/4. Stopping a second app halts the chain (200,000 < 266,667), so freeing
+memory by stopping apps is a planned halt, not a maintenance window.
+
+### A `systemctl stop` can fail against a thrashing process
+
+A process inside heap-limit thrash does not handle SIGTERM promptly. Observed:
+`Stopping` at 13:38:52, `code=killed, status=9/KILL` at 13:40:23 — 91 seconds,
+i.e. `TimeoutStopUSec=1min 30s` expiring — after which `Restart=on-failure`
+started it again within 5 seconds. A plain `stop` loses that race. Mask first,
+then stop:
+
+```bash
+sudo systemctl mask lidex-abci-mainnet@v1.service   # blocks the restart path
+sudo systemctl stop lidex-abci-mainnet@v1.service
+```
+
+**Then unmask.** A masked unit does not start at boot, so leaving it masked
+converts "one app is down" into "one app is down after every reboot".
+
 ## Operational gaps
 
 Known and accepted, in order of how much they would hurt:
@@ -145,9 +206,18 @@ Known and accepted, in order of how much they would hurt:
 1. **No off-host copy of the validator key archive.** A disk failure loses the
    validator set's signing keys.
 2. **No remote signer.** Consensus keys sit on the validator host.
-3. **Restart replay time grows with chain length**, because there are no state
-   snapshots.
-4. **`explorer.lidex.tech` is not enabled.** The explorer is served at the apex.
+3. **A restarted ABCI app no longer fits beside the running three.** Replay needs
+   ~2 GB of resident state per app because there are no snapshots, and four
+   copies exceed the host's 7.9 GB. This is the most serious gap on the list:
+   it means a single ABCI crash cannot be recovered without either more RAM or
+   stopping another app (which halts the chain). See "Restarting an ABCI app at
+   high block height" above.
+4. **`explorer.lidex.tech` is enabled on the host but reads `0` in the repo
+   config.** `deploy/nginx/lidex-mainnet.conf` ships `explorer.lidex.tech 0` as
+   a safe default, and the running host has been flipped to `1` by hand.
+   Re-running `mainnet-tls-issue.sh`, or copying the repo file over
+   `/etc/nginx/conf.d/lidex-mainnet.conf`, silently puts the explorer back to
+   503. Flip the map on the host, not in the repo.
 5. **The watchdog alerts only through its exit code.** It has no pager, email or
    chat delivery configured (`LIDEX_ALERT_WEBHOOK` is supported but unset), so
    it only helps if something reads `systemctl --failed`. Until a delivery path
