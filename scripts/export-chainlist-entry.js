@@ -136,12 +136,15 @@ function main(argv = process.argv.slice(2)) {
     if (!size) fail('--icon-size must be WIDTHxHEIGHT when --icon-cid is given');
     const format = String(args['icon-cid']).match(/\.(png|jpg|svg)$/i)?.[1]?.toLowerCase() || 'png';
     iconPath = path.join(outDir, `${shortName}.json`);
-    fs.writeFileSync(iconPath, `${JSON.stringify({
+    // The repository's format is an ARRAY of objects, not a single object.
+    // Verified against _data/icons/ethereum.json upstream: a bare object fails
+    // CI and the pull request is never reviewed.
+    fs.writeFileSync(iconPath, `${JSON.stringify([{
       url: `ipfs://${args['icon-cid']}`,
       width: Number(size[1]),
       height: Number(size[2]),
       format,
-    }, null, 2)}\n`);
+    }], null, 2)}\n`);
     // The entry only declares an icon if one is actually being submitted.
     entry.icon = shortName;
     fs.writeFileSync(entryPath, `${JSON.stringify(entry, null, 2)}\n`);
