@@ -78,7 +78,7 @@ filed as ten pending applications.
 
 | # | Platform | Type | Submission channel | Status | Notes |
 |---|---|---|---|---|---|
-| 1 | ChainList | chain registry + RPC list | PR `DefiLlama/chainlist` | **Awaiting My Approval** | files final, Prettier-clean, icon included. Cannot be opened from the agent session (token has no fork permission) |
+| 1 | ChainList | chain registry + RPC list | PR `DefiLlama/chainlist` | **Submitted** — PR **#3467** | file verified byte-identical to the tested package, correct path. Blocked on 2 approvals (repo policy) and on a repo-wide `Validate Chain Files` startup_failure affecting every open PR |
 | 2 | ethereum-lists/chains | canonical chain registry | PR `_data/chains/eip155-72122.json` + `_data/icons/lidex.json` | **Submitted** — PR **#9215** | chain file verified byte-correct and path-correct; icon still at `_data/icons/_data/icons/lidex.json`, needs reopening at the correct path. CI pending maintainer approval (first-time contributor) |
 | 3 | ChainID Network | mirror of (2) | none — automatic | `Not Eligible` (downstream) | updates ~1 day after (2) merges |
 | 4 | Alchemy | RPC directory | editorial / BD contact | `Requirements Identified` | no public form; needs outbound email |
@@ -98,6 +98,7 @@ no platform carries a status it has not earned.
 
 | Date | Platform | Action | Reference | Outcome |
 |---|---|---|---|---|
+| 2026-11-16 | ChainList (#1) | Pull request opened | **#3467** · `https://github.com/DefiLlama/chainlist/pull/3467` | Open, mergeable, 1 file. `Validate Chain Files` = `startup_failure` (workflow never started), and 9 other authors' PRs show the same in the last 10 runs — repo-wide outage, not our file. Requires 2 approvals from write-access reviewers |
 | 2026-11-16 | ethereum-lists/chains (#2) | Pull request opened | **#9215** · `https://github.com/ethereum-lists/chains/pull/9215` | Open, 2 files, mergeable. `build` + `validate_json` both "Waiting for status to be reported" — first-time contributor, maintainer must approve the run. Icon file at wrong path; correction pending |
 
 Nothing has been submitted to any other platform. No other reference IDs exist.
