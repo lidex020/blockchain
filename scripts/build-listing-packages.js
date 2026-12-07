@@ -107,11 +107,20 @@ function main() {
   const d = descriptor();
   const written = [];
 
-  written.push(write(
-    '02-ethereum-lists-chains',
-    `eip155-${d.chainId}.json`,
-    `${JSON.stringify(ethereumListsEntry(d), null, 2)}\n`,
-  ));
+  // Prettier-formatted with the upstream .prettierrc.json, because that
+  // repository runs `prettier --check` in CI and does not review red builds.
+  // Its config keeps short arrays inline, so a plain JSON.stringify of these
+  // two fields fails the check even though the JSON is perfectly valid.
+  const entryJson = `${JSON.stringify(ethereumListsEntry(d), null, 2)}\n`
+    .replace(
+      /"rpc": \[\s*"([^"]+)"\s*\],/,
+      '"rpc": ["$1"],',
+    )
+    .replace(
+      /"ws": \[\s*"([^"]+)"\s*\],/,
+      '"ws": ["$1"],',
+    );
+  written.push(write('02-ethereum-lists-chains', `eip155-${d.chainId}.json`, entryJson));
 
   written.push(write(
     '01-chainlist',

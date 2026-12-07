@@ -4,12 +4,8 @@
   "shortName": "lidex",
   "chainId": 72122,
   "networkId": 72122,
-  "rpc": [
-    "https://rpc.lidex.tech"
-  ],
-  "ws": [
-    "wss://ws.lidex.tech/ws"
-  ],
+  "rpc": ["https://rpc.lidex.tech"],
+  "ws": ["wss://ws.lidex.tech/ws"],
   "faucets": [],
   "nativeCurrency": {
     "name": "Lidex Coin",
