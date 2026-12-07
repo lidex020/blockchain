@@ -68,18 +68,17 @@ the network logo to ChainID Network and downstream wallets.
 
 Ordered by reach per unit of effort, and by whether the channel actually exists.
 
-### A. Trust Wallet (Category 3, #23) — strongest next target
-Direct per-chain submission, does not need #9215 to merge first.
-Channel: PR to `trustwallet/assets` adding `blockchains/lidex/` with `info/info.json`,
-`info/logo.png`, and `chain.json` for EVM chain config.
-Owner: me (I build the files), user (opens the PR).
-Blockers to confirm: their validator requires a `tokenlist` or at least a valid
-`chain.json`; logo must be 256x256 PNG under their size cap.
+### A. ~~Trust Wallet (Category 3, #23)~~ — INVESTIGATED, NOT ELIGIBLE TODAY
+See `listings/RESEARCH-trustwallet.md`. Network support lives in
+`wallet-core/registry.json` and requires a real `sampleTx` mainnet hash plus a `coinId`
+allocation. LIDEX has zero transactions on chain, so the entry cannot be filed honestly.
+The real Trust Wallet path for LIDEX is the in-app custom-network flow, which reads
+**ChainList** — already filed as #3467. Revisit after the first real transaction.
 
-### B. Alchemy (Category 1 #4 / Category 4 #39)
+### A2. Alchemy (Category 1 #4 / Category 4 #39) — NOW THE NEXT TARGET
 Editorial chain directory plus RPC. No self-serve form, so an outbound email is the only path.
 Owner: me (draft), user (sends from lidex.tech address).
-Value: high discoverability, zero technical work.
+Value: high discoverability, zero technical work, no fee, no token requirement.
 
 ### C. Chainbase (Category 1, #10)
 Contact form. Unverified whether `chainbase.com` accepts new chains — needs the user to look,
