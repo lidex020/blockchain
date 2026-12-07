@@ -33,6 +33,7 @@ function descriptor() {
     explorerUrl: 'https://explorer.lidex.tech',
     currency: { name: 'Lidex Coin', symbol: 'LDX', decimals: 18 },
     shortName: 'lidex',
+    iconUrl: CHAIN.iconUrl,
   });
 }
 
@@ -87,9 +88,74 @@ function chainlistModule(d, iconStem) {
     chainId: Number(d.chainId),
     networkId: Number(d.networkId),
     explorers: d.explorers.map((e) => ({ name: e.name, url: e.url })),
-    ...(iconStem ? { icon: iconStem } : {}),
   };
-  return `export const data = ${JSON.stringify(entry, null, 2)}\n`;
+
+  // ChainList does not read this field to draw the logo: components/chain
+  // derives it from DefiLlama's internal chainSlug map and falls back to
+  // /unknown-logo.png when the chain is not in that map, which 72122 is not.
+  // A bare stem like "lidex" would therefore point at a llamao.fi icon that
+  // does not exist. The field is string-checked by their CI, so it carries
+  // our real hosted image - matching the 57 existing entries that do this.
+  if (d.iconUrl) entry.icon = d.iconUrl;
+
+  // Emitted in the repository's own Prettier style rather than JSON style,
+  // because its validation workflow runs the build, which parses these files
+  // and enforces house formatting. Hand-writing JSON-style here would fail.
+  return formatLikeChainlist(entry);
+}
+
+/** Renders a chain entry the way every existing chainid-*.js file is written. */
+function formatLikeChainlist(entry) {
+  const q = (v) => JSON.stringify(v);
+  const block = (obj, indent) => {
+    const pad = ' '.repeat(indent);
+    return Object.entries(obj)
+      .map(([k, v]) => {
+        if (Array.isArray(v) && v.length === 1 && typeof v[0] === 'string') {
+          return `${pad}${k}: [${q(v[0])}],`;
+        }
+        if (Array.isArray(v)) {
+          const items = v
+            .map((item) => `${pad}  ${JSON.stringify(item).replace(/"/g, '"')},`)
+            .join('\n');
+          return `${pad}${k}: [\n${items}\n${pad}],`;
+        }
+        if (v && typeof v === 'object') {
+          return `${pad}${k}: {\n${block(v, indent + 2)}\n${pad}},`;
+        }
+        return `${pad}${k}: ${q(v)},`;
+      })
+      .join('\n');
+  };
+
+  const lines = Object.entries(entry).map(([k, v]) => {
+    if (k === 'features') {
+      const items = v
+        .map((f) => `    {\n      name: ${q(f.name)},\n    },`)
+        .join('\n');
+      return `  features: [\n${items}\n  ],`;
+    }
+    if (k === 'explorers') {
+      const items = v
+        .map((e) => {
+          const inner = Object.entries(e)
+            .map(([ek, ev]) => `      ${ek}: ${q(ev)},`)
+            .join('\n');
+          return `    {\n${inner}\n    },`;
+        })
+        .join('\n');
+      return `  explorers: [\n${items}\n  ],`;
+    }
+    if (k === 'nativeCurrency') {
+      return `  nativeCurrency: {\n${block(v, 4)}\n  },`;
+    }
+    if (Array.isArray(v) && v.length === 1) return `  ${k}: [${q(v[0])}],`;
+    if (Array.isArray(v) && v.length === 0) return `  ${k}: [],`;
+    if (typeof v === 'number') return `  ${k}: ${v},`;
+    return `  ${k}: ${q(v)},`;
+  });
+
+  return `export const data = {\n${lines.join('\n')}\n};\n`;
 }
 
 function write(target, file, contents) {
