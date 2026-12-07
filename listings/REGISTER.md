@@ -60,8 +60,8 @@ filed as ten pending applications.
 
 | # | Platform | Type | Submission channel | Status | Notes |
 |---|---|---|---|---|---|
-| 1 | ChainList | chain registry + RPC list | PR `DefiLlama/chainlist` | **Awaiting My Approval** | package built, see `listings/packages/01-chainlist/` |
-| 2 | ethereum-lists/chains | canonical chain registry | PR `_data/chains/eip155-72122.json` | **Awaiting My Approval** | package built, see `listings/packages/02-…` |
+| 1 | ChainList | chain registry + RPC list | PR `DefiLlama/chainlist` | **Awaiting My Approval** | files final, Prettier-clean, icon included. Cannot be opened from the agent session (token has no fork permission) |
+| 2 | ethereum-lists/chains | canonical chain registry | PR `_data/chains/eip155-72122.json` + `_data/icons/lidex.json` | **Awaiting My Approval** | files final, Prettier-clean, icon included. Same fork-permission blocker |
 | 3 | ChainID Network | mirror of (2) | none — automatic | `Not Eligible` (downstream) | updates ~1 day after (2) merges |
 | 4 | Alchemy | RPC directory | editorial / BD contact | `Requirements Identified` | no public form; needs outbound email |
 | 5 | LlamaNodes | RPC provider | none for new chains | `Not Eligible` | only serves established chains |
@@ -84,11 +84,22 @@ _Empty. Nothing has been submitted to any platform. No reference IDs exist yet._
 |---|---|---|---|---|
 | — | — | — | — | — |
 
-## Honest blockers before Stage 1 can be filed
+## Open blockers
 
-1. **Icon needs IPFS.** Both registries want the logo as an IPFS CID. We host it on
-   HTTPS only. The entry is valid *without* an icon, but a logo-less listing looks
-   unfinished. Needs a pinning decision from you (which pinning service / account).
+0. **The agent GitHub token cannot fork.** `gh repo fork` on both target repositories
+   returns `403 Resource not accessible by integration`, and `POST user/repos` is also
+   403 (`X-OAuth-Scopes:` empty). The packages are final; the user opens the PRs, or
+   GitHub is reconnected in Arena with repository-creation scope.
+1. **Icon needs IPFS.**
+
+1. **Icons — network done, coin oversized.**
+   - Network logo `bafkreihp47wjydrm2cezsdpm3x54aajo6ofc7rwe5376uos6i2zk3lbftq`
+     serves `image/png`, **117,387 B** → within the 250 KB limit, declared in both packages.
+   - Coin logo `bafybeiaeq3jqa7gaxitmmacnqlicapu76kt7e63dgmcneihbmziy43aqsy`
+     serves `image/png`, **980,406 B** → ~4× the limit, **not** declared. Re-pin
+     `web/brand/ldx-coin-512.png` (512×512, 199,050 B) instead.
+   - Note: all 1,345 upstream icon files use `ipfs://`. No entry uses a gateway URL,
+     so the bare CID is what goes in the file, not the Pinata URL.
 2. **GitHub repo needs a README and licence.** Reviewers check the `infoURL` and the
    repository. `lidex020/blockchain` currently has **no description, no README on the
    landing view, and no licence** — that is a visible "unfinished project" signal.
