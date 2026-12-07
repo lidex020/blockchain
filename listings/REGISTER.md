@@ -79,7 +79,7 @@ filed as ten pending applications.
 | # | Platform | Type | Submission channel | Status | Notes |
 |---|---|---|---|---|---|
 | 1 | ChainList | chain registry + RPC list | PR `DefiLlama/chainlist` | **Awaiting My Approval** | files final, Prettier-clean, icon included. Cannot be opened from the agent session (token has no fork permission) |
-| 2 | ethereum-lists/chains | canonical chain registry | PR `_data/chains/eip155-72122.json` + `_data/icons/lidex.json` | **Awaiting My Approval** | files final, Prettier-clean, icon included. Same fork-permission blocker |
+| 2 | ethereum-lists/chains | canonical chain registry | PR `_data/chains/eip155-72122.json` + `_data/icons/lidex.json` | **Submitted** — PR **#9215** | chain file verified byte-correct and path-correct; icon still at `_data/icons/_data/icons/lidex.json`, needs reopening at the correct path. CI pending maintainer approval (first-time contributor) |
 | 3 | ChainID Network | mirror of (2) | none — automatic | `Not Eligible` (downstream) | updates ~1 day after (2) merges |
 | 4 | Alchemy | RPC directory | editorial / BD contact | `Requirements Identified` | no public form; needs outbound email |
 | 5 | LlamaNodes | RPC provider | none for new chains | `Not Eligible` | only serves established chains |
@@ -96,11 +96,11 @@ no platform carries a status it has not earned.
 
 ## Submission log
 
-_Empty. Nothing has been submitted to any platform. No reference IDs exist yet._
-
 | Date | Platform | Action | Reference | Outcome |
 |---|---|---|---|---|
-| — | — | — | — | — |
+| 2026-11-16 | ethereum-lists/chains (#2) | Pull request opened | **#9215** · `https://github.com/ethereum-lists/chains/pull/9215` | Open, 2 files, mergeable. `build` + `validate_json` both "Waiting for status to be reported" — first-time contributor, maintainer must approve the run. Icon file at wrong path; correction pending |
+
+Nothing has been submitted to any other platform. No other reference IDs exist.
 
 ## Open blockers
 
