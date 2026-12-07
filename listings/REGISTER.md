@@ -84,10 +84,10 @@ filed as ten pending applications.
 | 4 | Alchemy | RPC directory | editorial / BD contact | `Requirements Identified` | no public form; needs outbound email |
 | 5 | LlamaNodes | RPC provider | none for new chains | `Not Eligible` | only serves established chains |
 | 6 | 1RPC | RPC gateway | curated, no channel | `Not Eligible` | |
-| 7 | ChainsList | chain list site | unknown | `Researching` | site needs inspection |
+| 7 | ChainsList | chain list site | unknown | `Researching` | `chainslist.org` unreachable from the sandbox (egress restricted); needs a check from your browser |
 | 8 | DefiLlama Chains | TVL tracker | auto-indexes once (2) has an entry + a protocol | `Researching` | requires on-chain TVL to display |
-| 9 | Blockscout Chains | explorer directory | submission via Blockscout | `Researching` | tied to hosting an explorer with them |
-| 10 | Chainbase | data platform | contact form | `Researching` | |
+| 9 | Blockscout Chains (Chainscout) | Blockscout-instance directory | PR `blockscout/chainscout` → `data/chains.json` | `Not Eligible` | **lists only networks running Blockscout.** LIDEX runs a custom explorer. Every entry is tagged `hostedBy: blockscout` or `self-hosted` (meaning self-hosted *Blockscout*). Eligibility would require deploying a Blockscout instance, which is out of scope |
+| 10 | Chainbase | data platform | contact form | `Researching` | `chainbase.com` unreachable from the sandbox; needs a check from your browser |
 
 ## Stage 2–6
 
