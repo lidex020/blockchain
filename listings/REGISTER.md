@@ -40,6 +40,24 @@ Last updated: 2026-11-16
    no SLIP-0044 allocation, so registry entries **omit** the field rather than reuse
    someone else's coin type. Production constants are left untouched.
 
+## Verified live evidence (from the VPS, 2026-11-16)
+
+These are real command outputs, not expectations. Each one is the exact check a
+registry reviewer performs before merging.
+
+| Check | Command | Result |
+|---|---|---|
+| HTTPS JSON-RPC | `curl -s -X POST https://rpc.lidex.tech -H 'content-type: application/json' --data '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}'` | `{"jsonrpc":"2.0","result":"0x119ba","id":1}` · http=200 |
+| Chain ID decodes correctly | `0x119ba` | `72122` ✅ |
+| Network icon resolves | `curl -sI https://…pinata…/ipfs/bafkreihp47wy…` | `200 · image/png · 117,387 B` |
+| Coin icon size | same, coin CID | `200 · image/png · 980,406 B` ❌ over 250 KB |
+| Chain producing blocks | explorer block list | height 102,169, 3 validators rotating |
+
+**`eth_chainId` answering over HTTPS is the gate.** Registries and wallets call that
+endpoint from outside; if it 403s or hangs, a merged entry actively damages users.
+It answers. Note the brief gave `http://rpc.lidex.tech` — the listing correctly says
+`https://`, and HTTPS is what was just proven.
+
 ## Upstream schema facts that change the work
 
 | Target | Real mechanism | Accepts a chain without... |
@@ -103,9 +121,8 @@ _Empty. Nothing has been submitted to any platform. No reference IDs exist yet._
 2. **GitHub repo needs a README and licence.** Reviewers check the `infoURL` and the
    repository. `lidex020/blockchain` currently has **no description, no README on the
    landing view, and no licence** — that is a visible "unfinished project" signal.
-3. **RPC public availability.** `rpc.lidex.tech` must answer `eth_chainId` from the open
-   internet, unauthenticated, rate-limited but not blocking. I cannot test this from the
-   sandbox; it needs one command on your side.
+3. ~~**RPC public availability.**~~ **Verified.** `https://rpc.lidex.tech` answers
+   `eth_chainId` with `0x119ba` over HTTPS, HTTP 200, no auth. See the evidence table above.
 4. **Supply figure.** The brief says max supply 100,000,000 LDX; the live explorer
    earlier showed 75,007,804 LDX issued. These are different metrics (cap vs issued) and
    both statements can be true, but any submission that states supply must say which.
