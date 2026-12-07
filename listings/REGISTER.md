@@ -1,0 +1,100 @@
+# LIDEX — 100 Platform Listing & Integration Register
+
+Central tracking file for the LIDEX global listing programme. One row per platform,
+original numbering preserved. This file is the single source of truth for status: if a
+platform is not marked `Submitted` here, **nothing has been sent to it**.
+
+Last updated: 2026-11-16
+
+## Status vocabulary
+
+`Not Started` · `Researching` · `Requirements Identified` · `Preparing` ·
+`Awaiting My Approval` · `Submitted` · `Under Review` · `Additional Information Required` ·
+`Approved` · `Integrated` · `Rejected` · `Not Eligible` · `No Response`
+
+## Verified project facts (used in every submission)
+
+| Field | Value | Verified how |
+|---|---|---|
+| Network | LIDEX Blockchain, independent EVM L1 | repo `src/constants.js` |
+| Chain ID | `72122` / `0x119ba` | repo constants + user `/status` |
+| Native coin | Lidex Coin, `LDX`, 18 decimals | repo constants |
+| Max supply | 100,000,000 LDX | repo tokenomics |
+| RPC | `https://rpc.lidex.tech` | live (user-verified) |
+| WebSocket | `wss://ws.lidex.tech/ws` | repo config |
+| Explorer | `https://explorer.lidex.tech` | live, HTTP 200 |
+| Website | `https://lidex.tech` | live |
+| GitHub | `https://github.com/lidex020/blockchain` | **public, verified via API** |
+| Logo 512 | `https://explorer.lidex.tech/brand/lidex-network-512.png` | live, 181,482 bytes |
+| Chain-list entry | `https://explorer.lidex.tech/network.json` | live, `iconUrl` present |
+
+### Corrections to the brief
+
+1. **GitHub URL in the brief is wrong.** `https://github.com/lidex020/lidexblockchain`
+   returns **404**. The real public repository is
+   `https://github.com/lidex020/blockchain`. Every submission uses the latter.
+   Submitting a 404 repository link is the fastest way to be treated as a fake listing.
+2. `72122` is **unclaimed** in `ethereum-lists/chains` (checked: `_data/chains/eip155-72122.json` → 404).
+3. `shortName` `lidex` is **free** in that registry (only "G*Lide*x" substring matches).
+4. `slip44: 721` is **already claimed by two other chains** in the registry. LIDEX holds
+   no SLIP-0044 allocation, so registry entries **omit** the field rather than reuse
+   someone else's coin type. Production constants are left untouched.
+
+## Upstream schema facts that change the work
+
+| Target | Real mechanism | Accepts a chain without... |
+|---|---|---|
+| ChainList (1) | PR to `DefiLlama/chainlist`, file `constants/additionalChainRegistry/chainid-72122.js` exporting `data` | icon: yes |
+| ethereum-lists/chains (2) | PR adding `_data/chains/eip155-72122.json` (+ optional `_data/icons/lidex.json`) | icon: yes |
+| ChainID Network (3) | **Not a submission target** — it is an auto-generated mirror of (2) | n/a |
+| Alchemy (4/39) | Editorial chain directory, no self-serve form; business contact only | — |
+| LlamaNodes (5) | No chain-request form; RPC for existing chains only | — |
+| 1RPC (6) | Curated, no application channel | — |
+
+**Consequence:** the brief's Stage 1 lists 10 "registries", but only **two** are self-serve
+and chain-agnostic. Item 3 is downstream of item 2, and items 4–7 are curated RPC
+providers that do not add chains on request. This is recorded honestly rather than
+filed as ten pending applications.
+
+## Stage 1 — Network visibility
+
+| # | Platform | Type | Submission channel | Status | Notes |
+|---|---|---|---|---|---|
+| 1 | ChainList | chain registry + RPC list | PR `DefiLlama/chainlist` | **Awaiting My Approval** | package built, see `listings/packages/01-chainlist/` |
+| 2 | ethereum-lists/chains | canonical chain registry | PR `_data/chains/eip155-72122.json` | **Awaiting My Approval** | package built, see `listings/packages/02-…` |
+| 3 | ChainID Network | mirror of (2) | none — automatic | `Not Eligible` (downstream) | updates ~1 day after (2) merges |
+| 4 | Alchemy | RPC directory | editorial / BD contact | `Requirements Identified` | no public form; needs outbound email |
+| 5 | LlamaNodes | RPC provider | none for new chains | `Not Eligible` | only serves established chains |
+| 6 | 1RPC | RPC gateway | curated, no channel | `Not Eligible` | |
+| 7 | ChainsList | chain list site | unknown | `Researching` | site needs inspection |
+| 8 | DefiLlama Chains | TVL tracker | auto-indexes once (2) has an entry + a protocol | `Researching` | requires on-chain TVL to display |
+| 9 | Blockscout Chains | explorer directory | submission via Blockscout | `Researching` | tied to hosting an explorer with them |
+| 10 | Chainbase | data platform | contact form | `Researching` | |
+
+## Stage 2–6
+
+All 90 remaining platforms: `Not Started`. Rows are added as each stage opens so that
+no platform carries a status it has not earned.
+
+## Submission log
+
+_Empty. Nothing has been submitted to any platform. No reference IDs exist yet._
+
+| Date | Platform | Action | Reference | Outcome |
+|---|---|---|---|---|
+| — | — | — | — | — |
+
+## Honest blockers before Stage 1 can be filed
+
+1. **Icon needs IPFS.** Both registries want the logo as an IPFS CID. We host it on
+   HTTPS only. The entry is valid *without* an icon, but a logo-less listing looks
+   unfinished. Needs a pinning decision from you (which pinning service / account).
+2. **GitHub repo needs a README and licence.** Reviewers check the `infoURL` and the
+   repository. `lidex020/blockchain` currently has **no description, no README on the
+   landing view, and no licence** — that is a visible "unfinished project" signal.
+3. **RPC public availability.** `rpc.lidex.tech` must answer `eth_chainId` from the open
+   internet, unauthenticated, rate-limited but not blocking. I cannot test this from the
+   sandbox; it needs one command on your side.
+4. **Supply figure.** The brief says max supply 100,000,000 LDX; the live explorer
+   earlier showed 75,007,804 LDX issued. These are different metrics (cap vs issued) and
+   both statements can be true, but any submission that states supply must say which.

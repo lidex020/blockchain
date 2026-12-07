@@ -102,7 +102,12 @@ function main(argv = process.argv.slice(2)) {
     shortName,
     chainId,
     networkId: Number(descriptor.networkId ?? chainId),
-    slip44: Number(descriptor.slip44 ?? 721),
+    // SLIP-0044 indexes BIP-44 coin types, which are allocated per coin and
+    // must be unique. 721 is already declared by two other chains in the
+    // registry, and LIDEX holds no allocation, so it is only emitted when
+    // explicitly requested. Omitting the key is valid; inventing a shared one
+    // is not, and a reviewer will notice.
+    ...(args['slip44'] ? { slip44: Number(args['slip44']) } : {}),
     rpc,
     ...(ws.length ? { ws } : {}),
     faucets: args.faucet ? [args.faucet] : [],
