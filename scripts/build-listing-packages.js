@@ -47,7 +47,7 @@ function descriptor() {
  *  - icon: only declared when an IPFS CID is actually supplied, because the
  *    repository requires the icon JSON to resolve through IPFS itself.
  */
-function ethereumListsEntry(d) {
+function ethereumListsEntry(d, iconStem) {
   return {
     name: d.chainName,
     chain: d.currency.symbol,
@@ -65,6 +65,7 @@ function ethereumListsEntry(d) {
       standard: e.standard,
     })),
     features: d.features,
+    ...(iconStem ? { icon: iconStem } : {}),
   };
 }
 
@@ -73,7 +74,7 @@ function ethereumListsEntry(d) {
  * That repository takes an ES module exporting `data`, and its entries use a
  * narrower schema than ethereum-lists (no `ws`, no `standard` on explorers).
  */
-function chainlistModule(d) {
+function chainlistModule(d, iconStem) {
   const entry = {
     name: d.chainName,
     chain: d.currency.symbol,
@@ -86,6 +87,7 @@ function chainlistModule(d) {
     chainId: Number(d.chainId),
     networkId: Number(d.networkId),
     explorers: d.explorers.map((e) => ({ name: e.name, url: e.url })),
+    ...(iconStem ? { icon: iconStem } : {}),
   };
   return `export const data = ${JSON.stringify(entry, null, 2)}\n`;
 }
@@ -106,12 +108,13 @@ function main() {
 
   const d = descriptor();
   const written = [];
+  const iconStem = process.env.LIDEX_ICON_CID ? d.shortName : null;
 
   // Prettier-formatted with the upstream .prettierrc.json, because that
   // repository runs `prettier --check` in CI and does not review red builds.
   // Its config keeps short arrays inline, so a plain JSON.stringify of these
   // two fields fails the check even though the JSON is perfectly valid.
-  const entryJson = `${JSON.stringify(ethereumListsEntry(d), null, 2)}\n`
+  const entryJson = `${JSON.stringify(ethereumListsEntry(d, iconStem), null, 2)}\n`
     .replace(
       /"rpc": \[\s*"([^"]+)"\s*\],/,
       '"rpc": ["$1"],',
@@ -122,10 +125,26 @@ function main() {
     );
   written.push(write('02-ethereum-lists-chains', `eip155-${d.chainId}.json`, entryJson));
 
+  // The icon file, only when a CID has been verified to resolve to a single
+  // image under the repository's 250 KB ceiling. The schema is an ARRAY of
+  // image descriptors; a bare object fails CI.
+  if (iconStem) {
+    written.push(write(
+      '02-ethereum-lists-chains',
+      `${iconStem}.json`,
+      `${JSON.stringify([{
+        url: `ipfs://${process.env.LIDEX_ICON_CID}`,
+        width: Number(process.env.LIDEX_ICON_W || 512),
+        height: Number(process.env.LIDEX_ICON_H || 512),
+        format: 'png',
+      }], null, 2)}\n`,
+    ));
+  }
+
   written.push(write(
     '01-chainlist',
     `chainid-${d.chainId}.js`,
-    chainlistModule(d),
+    chainlistModule(d, iconStem),
   ));
 
   // A short, identical fact sheet for the targets that only accept a free-text
@@ -153,7 +172,7 @@ function main() {
   for (const f of written) console.log('wrote', f);
 
   // Warn on the one thing that silently breaks a registry submission.
-  if (!process.env.LIDEX_IPFS_CID) {
+  if (!process.env.LIDEX_ICON_CID) {
     console.log('');
     console.log('NOTE: no icon CID supplied, so neither entry declares an icon.');
     console.log('      Both registries accept an entry without one. To add it, pin');

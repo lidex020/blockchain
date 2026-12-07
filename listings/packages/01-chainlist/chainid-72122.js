@@ -27,5 +27,6 @@ export const data = {
       "name": "Lidex Explorer",
       "url": "https://explorer.lidex.tech"
     }
-  ]
+  ],
+  "icon": "lidex"
 }
