@@ -80,6 +80,12 @@ Editorial chain directory plus RPC. No self-serve form, so an outbound email is 
 Owner: me (draft), user (sends from lidex.tech address).
 Value: high discoverability, zero technical work, no fee, no token requirement.
 
+### A3. RootData (Category 7, #61) — PACKAGE PREPARED
+Free, no fee, no activity requirement, and the ownership-proof email must match the
+project domain — `lidex.tech` satisfies it. Package handed over: description text, category,
+socials taken from the repo (`x.com/lidexOfficial`, `t.me/lidexOfficial`), logo URL.
+Status: awaiting the user running the search ("Get Listed" vs "Claim") and submitting.
+
 ### C. Chainbase (Category 1, #10)
 Contact form. Unverified whether `chainbase.com` accepts new chains — needs the user to look,
 because the sandbox cannot reach the domain.
