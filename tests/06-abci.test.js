@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const net = require('node:net');
+const os = require('node:os');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { ethers } = require('ethers');
@@ -411,6 +412,62 @@ async function run(suite) {
     const checkedIn = JSON.parse(fs.readFileSync(resolved.args['validator-map'], 'utf8'));
     assertEqual(JSON.stringify(buildMapping()), JSON.stringify(checkedIn), 'public mapping is reproducibly derived from disposable fixtures');
   });
+
+await suite.test('replays the journal as a stream, holding O(1) records in memory', async () => {
+  // Regression: readJournal streamed its parsing but still pushed every record
+  // into an array and returned it, so retention was O(blocks) while the
+  // docstring claimed otherwise. That survived 78k blocks and OOM-killed a
+  // 4 GB heap at 158k, which is precisely linear growth.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lidex-journal-'));
+  const file = path.join(dir, 'state.jsonl');
+  const records = 60_000;
+  const body = Array.from({ length: records }, (_, i) =>
+    JSON.stringify({ height: i + 1, txs: [], commitVotes: [], appHash: '0x00', pad: 'x'.repeat(120) }),
+  ).join('\n');
+  fs.writeFileSync(file, `${body}\n`);
+
+  try {
+    // Holds only what readJournal() touches, so no Chain is needed.
+    const stream = ABCIApplication.prototype.readJournal.call({ stateFile: file });
+    assert(typeof stream[Symbol.iterator] === 'function', 'readJournal yields instead of returning an array');
+
+    global.gc?.();
+    const base = process.memoryUsage().heapUsed;
+    let count = 0;
+    let last = 0;
+    let peak = 0;
+    for (const record of stream) {
+      count += 1;
+      last = record.height;
+      if (count % 20_000 === 0) {
+        global.gc?.();
+        peak = Math.max(peak, process.memoryUsage().heapUsed - base);
+      }
+    }
+    assertEqual(count, records, 'every record is yielded');
+    assertEqual(last, records, 'records arrive in height order');
+    // The journal on disk is ~10 MB. An array-holding implementation retains
+    // the parsed objects; this must stay far below that.
+    assert(peak < 8 * 1024 * 1024, `retained heap stays flat (observed ${(peak / 1048576).toFixed(1)} MB)`);
+
+    // Failure behaviour must be identical to the array version.
+    const torn = path.join(dir, 'torn.jsonl');
+    fs.writeFileSync(torn, '{"height":1,"txs":[],"commitVotes":[]}\n{"height":2');
+    await assertRejects(
+      () => Promise.resolve([...ABCIApplication.prototype.readJournal.call({ stateFile: torn })]),
+      /torn final record/,
+    );
+    const seq = path.join(dir, 'seq.jsonl');
+    fs.writeFileSync(seq, '{"height":1,"txs":[],"commitVotes":[]}\n{"height":3,"txs":[],"commitVotes":[]}\n');
+    await assertRejects(
+      () => Promise.resolve([...ABCIApplication.prototype.readJournal.call({ stateFile: seq })]),
+      /is inconsistent at record/,
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
 }
+
 
 module.exports = { title: 'ABCI++ backend vertical slice', run };
