@@ -1,15 +1,16 @@
 # Dead-wallet migration — mainnet activation runbook
 
-**Status: runbook only. Nothing here is executed or approved.** The migration
-and routing policies remain **inactive** (`activationHeight: null`). This
-document is the coordinated rollout procedure to activate them on the live
-chain, to be followed only after the prerequisites below are all satisfied.
+**Status: ACTIVATION BUILD COMMITTED.** The migration and routing policies are
+set to activate together at **height 651765** (commit `4503d6c`). This document
+is the coordinated rollout procedure to deploy that build to the live chain and
+verify activation. **Nothing here has been deployed to mainnet yet** — that is
+the operator/validator step.
 
 This is a **consensus change**. Activating it alone, uncoordinated, or
 retrospectively can **split or halt** the chain: the serialized ledger state
 shape changes (a `migrationExecuted` field is added), so a node still running
 the old code rejects the new journal. **All validators must switch to the new
-build together at a pre-announced height.**
+build together before the activation block.**
 
 ## What activates
 
@@ -43,27 +44,26 @@ balance untouched.
 - [ ] **Explicit owner approval** of the exact addresses, the activation height,
       and the build hash.
 
-## Phase 1 — Build the upgrade
+## Phase 1 — Build the upgrade (DONE)
 
-1. From the reviewed commit, produce a build that sets **both** activation
-   heights to the chosen value (they are `null` in the frozen policies and must
-   be set in the coordinated build):
+**Status: complete.** The activation build is committed at `4503d6c` with
+**both** activation heights set to **651765**:
 
-   ```js
-   // src/treasury-migration.js
-   TREASURY_MIGRATION.activationHeight = <CHOSEN_HEIGHT>;
-   // src/treasury-routing.js
-   TREASURY_ROUTING.activationHeight = <CHOSEN_HEIGHT>;
-   ```
+```js
+// src/treasury-migration.js  → activationHeight: 651765
+// src/treasury-routing.js    → activationHeight: 651765
+```
 
-2. Record the **build hash** (commit SHA + binary hash) and the chosen
-   `<CHOSEN_HEIGHT>`. This is the exact build every validator will run.
+- **Build hash:** commit `4503d6c` (push to `origin/arena/db9fd578-blockchain`).
+- **Chosen activation height:** **651765** (24h lead from live height 594,165
+  at ~1.5s/block; foundation accumulates ~4.8 LDX/block during the lead).
+- **Reconciliation:** run `scripts/reconcile-dead-wallets.js` against the live
+  chain to capture the exact stranded balances at the current height and confirm
+  the state is clean (foundation was 2,826,127.28 LDX at height 594,165 and
+  growing; the sweep reads the balance at the activation block, not now).
 
-3. Re-run the **reconciliation** (`scripts/reconcile-dead-wallets.js`) against
-   the live chain to capture the **exact** stranded balances at the current
-   height. The migration will sweep the dead wallet's balance **at the
-   activation block**, so the final figure is read at that block — but this
-   reconciliation sizes the expected result and confirms the state is clean.
+> If you later choose a different window, edit **both** files and re-commit
+> before deploying — the two heights must always match.
 
 ## Phase 2 — Choose and announce the activation height
 
@@ -96,7 +96,7 @@ activation height.
 
 ## Phase 4 — Activation block
 
-At exactly `<CHOSEN_HEIGHT>`, on every validator the block pipeline:
+At exactly **651765**, on every validator the block pipeline:
 
 1. Reads each dead wallet's balance from EVM state (`Protocol.applyBlock`).
 2. `Ledger.planBlock` step 3b sweeps it to the real wallet and sets
