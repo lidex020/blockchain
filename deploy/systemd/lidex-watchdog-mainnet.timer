@@ -1,0 +1,21 @@
+# Runs the LIDEX Mainnet watchdog every minute.
+#
+# One minute is chosen so that a frozen chain is noticed long before anyone
+# looks at an explorer. The 2026-12-04 stop went unnoticed for 30 hours;
+# at this interval it is caught within 3 minutes (2 observed stalls plus the
+# 120s default stall limit).
+#
+# Note: Persistent=true is deliberately NOT set. A missed run during downtime
+# is not interesting; a stale one firing at boot would report a stall that only
+# reflects the reboot itself.
+[Unit]
+Description=Run the LIDEX Mainnet watchdog every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=5s
+Unit=lidex-watchdog-mainnet.service
+
+[Install]
+WantedBy=timers.target

@@ -1,32 +1,35 @@
-# LIDEX CometBFT ABCI++ devnet fixture slice
+# LIDEX CometBFT ABCI++ application
 
 ## Status and scope
 
-This is a devnet/testnet-only ABCI++ adapter around the existing EthereumJS
-execution engine. It exposes the CometBFT v0.39.4 length-delimited protobuf
-ABCI socket protocol and has local socket tests for `Info`, `InitChain`,
-`CheckTx`, proposal processing, `FinalizeBlock`, `Commit`, and journal replay.
-It is a bounded integration slice, **not** a production CometBFT deployment or
-a completed LIDEX consensus migration:
+`src/abci/serve.js` is the CometBFT v0.39.4 ABCI++ application that runs
+Mainnet. It accepts the length-delimited protobuf socket protocol and implements
+`Info`, `InitChain`, `CheckTx`, proposal processing, `FinalizeBlock` and
+`Commit`, with journal replay on restart. The same application also runs local
+devnet and testnet networks, which is how it is tested.
 
-- The existing Node startup, RPC, wallet, explorer, and custom-consensus paths
-  have not been switched to CometBFT.
-- Existing block persistence/indexes are not migrated to CometBFT. The ABCI
-  journal belongs in a new, dedicated data directory and replays its own
-  committed transactions.
-- CometBFT snapshot/state sync and LIDEX-to-Comet evidence/misbehavior mapping
-  are not implemented. Unsupported evidence is rejected.
-- A CometBFT binary is included in the pinned development image, but an
-  interoperability run against that binary has not been verified in this
-  environment. Local tests exercise the real protobuf socket transport using
-  a test client.
-- Mainnet is rejected by the ABCI bootstrap and is not activated or deployed.
-  No Mainnet validator records, identities, credentials, balances, supply,
-  allocations, or state are changed by this slice.
+What is true of the running deployment:
 
-Do not point the adapter at an existing LIDEX or CometBFT data directory. It
-will only initialize a new empty directory or reopen one carrying a matching
-LIDEX ABCI marker; it never resets or adopts unmarked contents.
+- Mainnet is served by this application through CometBFT, with four validators
+  and one ABCI instance per validator, each bound to loopback.
+- A genesis marked `mainnet` must go through this path. `src/node.js` refuses to
+  start Mainnet on the custom-consensus node, which has no lock safety and
+  exists for local tests.
+- The ABCI journal lives in a dedicated data directory per validator and replays
+  its own committed transactions. It does not adopt or reset an unmarked
+  directory: it initialises an empty one, or reopens one carrying a matching
+  LIDEX ABCI marker.
+
+What is not implemented:
+
+- **CometBFT state sync / snapshots.** A restart replays the journal. Catching
+  up after a long outage means replay, not state sync.
+- **Evidence mapping.** LIDEX-side slashing and CometBFT evidence are not
+  bridged; unsupported evidence is rejected rather than silently accepted.
+- **Remote signing.** Each CometBFT process holds its own validator key.
+
+The RPC, wallet and explorer read this chain through the gateway. The
+custom-consensus node is not part of the Mainnet path.
 
 ## Pinned development environment
 
@@ -46,10 +49,9 @@ npm run build
 npm test
 ```
 
-The host used to author this slice did not have Docker/Podman, Go, protoc, or
-CometBFT available, so the image build and CometBFT-binary interoperability
-test remain unverified. Do not treat the pinned image declaration as proof
-that the environment has been built or that Mainnet is ready.
+Interoperability with the real CometBFT binary is verified on Mainnet itself:
+the running network is CometBFT v0.39.4 driving this application, not a test
+client. The pinned image is for reproducible local runs.
 
 ## Disposable network bootstrap
 
@@ -118,10 +120,9 @@ npm run abci:devnet
 Command-line `--genesis`, `--validator-map`, `--datadir`, and `--listen`
 options override profile values; environment `LIDEX_ABCI_LISTEN` overrides
 the profile socket address. This profile requires a devnet genesis and cannot
-be used to bypass the Mainnet startup guard. A future testnet deployment must
-provide an independently verified testnet genesis and mapping, then use an
-explicit testnet profile; this workspace does not claim that a testnet has
-been bootstrapped.
+be used to bypass the Mainnet startup guard. A separate testnet, if one is ever
+deployed, needs its own verified genesis and public mapping and its own
+profile; it must not share a data directory, gateway or key store with Mainnet.
 
 The wrapper starts the LIDEX ABCI socket application only. It does not create
 or start a CometBFT node, rewrite CometBFT genesis, or change the ordinary
@@ -133,56 +134,32 @@ interface, reverse proxy, or port-forward. Treat access by other local
 processes as trusted; run the app and CometBFT under an appropriately isolated
 OS account/container.
 
-## Mainnet enrollment and coordinated migration procedure
+## Validator enrollment
 
-This is an operator procedure for a future, separately approved migration.
-It is not a transition authorization or a claim that the current adapter can
-run Mainnet.
+How a validator's CometBFT identity joins the set, and what must be verified
+before its vote counts.
 
-1. **Freeze and inventory.** Take independently verified, read-only snapshots
-   of the canonical Mainnet genesis, validator set, balances, supply,
-   allocations, chain state, and operator identity records. Keep originals
-   immutable and record hashes. No one edits or regenerates Mainnet state as
-   part of enrollment.
-2. **Enroll each operator.** The operator supplies a CometBFT consensus
-   public key from an authenticated key-management process. Extract only its
-   public portion on the operator's secure host. Do not export, email, paste,
-   log, upload, or commit private keys or seeds. Record the key type, public
-   key, and Comet address alongside (not in place of) the operator's existing
-   EVM address and existing LIDEX consensus address.
-3. **Verify identity and key ownership.** Verify the association through the
-   existing authoritative chain/genesis records and a separately authenticated
-   operator enrollment/signature ceremony. Independently recompute the Comet
-   address from the supplied public key and compare it with the operator's
-   proof of control. An EVM address is not evidence of a Comet public key.
-   If any record, key ownership, or association is unavailable or ambiguous,
-   mark that validator unmapped and stop; never guess or silently substitute.
-4. **Reconcile validator power.** At the explicitly approved finalized
-   transition height, compare every active LIDEX validator and its voting
-   power with the verified mapping. Require a one-to-one mapping for the
-   complete active set, no duplicate Comet addresses, and documented
-   handling for inactive/jailed validators. Preserve all operator EVM
-   addresses and all account/state data. Any mismatch blocks the transition.
-5. **Publish a reviewable mapping manifest.** Store only public mapping
-   material in the controlled change record. Have independent operators
-   verify key/address recomputation, validator membership, voting power,
-   genesis/state hashes, and the complete diff against the frozen baseline.
-   Never place Mainnet credentials or private keys in the manifest.
-6. **Approve a coordinated cutover separately.** Require explicit governance
-   and operator approval for a maintenance window, final height, state/genesis
-   conversion, CometBFT configuration, binary versions, RPC/API rollout,
-   monitoring, and abort/rollback criteria. Dry-run the exact procedure on a
-   faithful isolated copy and reconcile state/root and all validator records.
-   Do not announce or perform the Mainnet transition until all evidence and
-   independent sign-offs are complete.
-7. **Execute only under that approval.** Coordinate a halt at the approved
-   height, verify final snapshots and hashes, apply the reviewed migration,
-   verify validator identities/powers and state before opening the network,
-   then resume with monitored operator agreement. If any check differs, keep
-   Mainnet halted and follow the approved recovery plan; do not improvise,
-   reset, or replace records.
+1. **Fixed genesis.** Chain id, validator set, voting power, allocations and
+   system-contract addresses are fixed in genesis. Nothing here edits them.
+2. **Consensus key.** The operator supplies a CometBFT consensus public key
+   produced by an authenticated key process on their own host. Only the public
+   portion leaves that host: never export, email, paste, log or commit a private
+   key or seed.
+3. **Independent verification.** Recompute the Comet address from the supplied
+   public key and check it against the operator's proof of control. An EVM
+   address is not evidence of a Comet public key — the two are separate
+   identities and both are recorded, side by side.
+4. **One-to-one mapping.** Every active validator maps to exactly one Comet
+   address, with no duplicates and documented handling for jailed or inactive
+   validators. A validator with no verified mapping stays unmapped and does not
+   sign; never guess or substitute.
+5. **Publish the manifest.** Only public mapping material goes into the change
+   record, and independent operators verify the recomputation, membership,
+   voting power and hashes before it is used.
+6. **Power reconciliation.** Voting power is derived from bonded stake, so a
+   stake change alters the set. Reconcile after any delegation, unbonding or
+   slashing before assuming the mapping is still current.
 
-The current implementation cannot perform steps 1, 4–7: it has no verified
-Mainnet key-mapping source, state/index migration, snapshot transfer, or
-production rollout path. Those are explicit blockers for a future authorized
-Mainnet migration.
+Mainnet is already running on this mapping. Changing it is a validator-set
+change, not a node restart, and it should be treated with the same care as a
+release.

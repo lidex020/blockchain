@@ -1,0 +1,64 @@
+# Systemd template unit: one LIDEX ABCI++ app per validator instance.
+#
+# %i is the instance name, e.g. "v1". Every path and port comes from the
+# instance.env written by multi-host-init.sh.
+#
+# IMPORTANT: systemd does NOT expand ${VAR} inside Environment= values. Nesting
+# one variable inside another (LIDEX_GENESIS=/srv/lidex/${LIDEX_NETWORK}/...) is
+# passed to the process as literal text, which is why the genesis path arrived
+# as '/srv/lidex/${LIDEX_NETWORK}/genesis.json'. All variable data therefore
+# lives in instance.env as plain values; only constants are set here.
+#
+#   sudo systemctl enable --now lidex-abci-mainnet@v1.service
+
+[Unit]
+Description=LIDEX ABCI++ application (%i)
+After=network.target
+Wants=network.target
+# Deliberately NO Requires=/After= on lidex-validator-mainnet@%i.service.
+#
+# Requires= runs in the direction "stop the required, stop the requiring", so
+# coupling the app to the validator meant every validator failure stopped the
+# ABCI app -- and a crash-looping validator killed it once per restart. The app
+# then sat in `failed` while CometBFT retried its socket forever, which reads as
+# "the chain will not start" with no chain-level fault at all.
+#
+# It also makes a rolling restart impossible: stopping one validator would take
+# its ABCI app with it, and the two are started explicitly by
+# multi-host-deploy.sh in the order they are needed anyway.
+#
+# CometBFT retries the ABCI connection by design, so it tolerates the app
+# starting after it. Start the apps first, then the validators.
+
+[Service]
+Type=simple
+User=lidex
+Group=lidex
+WorkingDirectory=/workspaces/lidex
+EnvironmentFile=/srv/lidex/mainnet/instances/%i/instance.env
+# Bound the V8 heap, but generously: replaying ~64k blocks needs well over 1 GB
+# of JS heap. 768M was tried and the app died with
+# "Ineffective mark-compacts near heap limit" before it could even bind its
+# socket, which looks exactly like a hang. A cap is still useful -- it converts a
+# silent kernel OOM kill into a visible JS error -- but it must sit above the real
+# working set. Override per host in instance.env if needed.
+Environment=NODE_OPTIONS=--max-old-space-size=2048
+# Mainnet has no faucet.
+Environment=LIDEX_FAUCET_KEY=
+ExecStart=/usr/bin/node /workspaces/lidex/src/abci/serve.js \
+  --genesis ${LIDEX_GENESIS} \
+  --validator-map ${LIDEX_VALIDATOR_MAP} \
+  --datadir ${LIDEX_ABCI_DATADIR} \
+  --listen ${LIDEX_ABCI_LISTEN} \
+  --rpc-port ${LIDEX_EVM_PORT} \
+  --rpc-host ${LIDEX_RPC_HOST} \
+  --comet-rpc-url ${LIDEX_COMET_RPC_URL}
+Restart=on-failure
+RestartSec=5
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/srv/lidex
+
+[Install]
+WantedBy=multi-user.target

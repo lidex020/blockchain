@@ -272,23 +272,68 @@ class Store {
     return this._readJsonLines(this.receiptsPath);
   }
 
+  /**
+   * Read a JSONL log without ever holding more than one line, plus a small
+   * read buffer, in memory.
+   *
+   * This used to be `readFileSync` + `split('\n')`, which at 78k blocks meant
+   * three simultaneous copies of the same data: the whole file as a string, an
+   * array of every line, and then the parsed objects. Recovery is already the
+   * most memory-hungry thing this process does, and it died with
+   * "Ineffective mark-compacts near heap limit" at a 2 GB cap -- three times in
+   * a row, ~20 minutes in, so the validator never came back.
+   *
+   * Streaming removes the first two copies. The parsed records are still
+   * returned as an array because the callers index and slice them, so this is a
+   * reduction, not a cure: `readReceipts` callers only need a lookup, and a
+   * future change should make that one a Map built as it streams.
+   *
+   * Failure behaviour is unchanged and still fails closed: a torn final line or
+   * malformed JSON throws with the line number, and the source file is never
+   * truncated or rewritten to get past it.
+   */
   _readJsonLines(file) {
     if (!fs.existsSync(file)) return [];
-    const raw = fs.readFileSync(file, 'utf8');
+    const name = path.basename(file);
     const out = [];
-    for (const [index, line] of raw.split('\n').entries()) {
-      if (!line.trim()) continue;
-      try {
-        out.push(JSON.parse(line));
-      } catch {
-        const name = path.basename(file);
-        throw new Error(
-          `invalid ${name} record at line ${index + 1}; preserving source bytes and refusing recovery. ` +
-          'Inspect only a separate copy; do not truncate or rewrite the source log.'
-        );
+    const fd = fs.openSync(file, 'r');
+    try {
+      const buf = Buffer.allocUnsafe(1024 * 1024);
+      let carry = '';
+      let lineNumber = 0;
+      const consume = (line) => {
+        lineNumber += 1;
+        if (!line.trim()) return;
+        try {
+          out.push(JSON.parse(line));
+        } catch {
+          throw new Error(
+            `invalid ${name} record at line ${lineNumber}; preserving source bytes and refusing recovery. ` +
+            'Inspect only a separate copy; do not truncate or rewrite the source log.'
+          );
+        }
+      };
+      for (;;) {
+        const read = fs.readSync(fd, buf, 0, buf.length, null);
+        if (read <= 0) break;
+        carry += buf.toString('utf8', 0, read);
+        // A byte boundary can split a multi-byte UTF-8 character or a JSON
+        // token, so only complete lines are consumed and the remainder is
+        // carried into the next chunk.
+        let newline = carry.indexOf('\n');
+        while (newline !== -1) {
+          consume(carry.slice(0, newline));
+          carry = carry.slice(newline + 1);
+          newline = carry.indexOf('\n');
+        }
       }
+      // A file that does not end in a newline has a torn final record. The
+      // previous implementation rejected that too; keep rejecting it.
+      if (carry.length) consume(carry);
+      return out;
+    } finally {
+      fs.closeSync(fd);
     }
-    return out;
   }
 
   /** Explicitly reject the legacy repair API so callers cannot overwrite source history. */

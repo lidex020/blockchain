@@ -7,11 +7,10 @@
 > **Read this first.** These are measurements of a *reference implementation* on
 > a single small machine, running a test network with a handful of validators.
 > They are not mainnet capacity, not a service-level commitment, not a promise
-> about future versions, and not a comparison with any other chain. The
-> protocol's throughput targets are in [SPEC.md](SPEC.md); what this file adds is
-> evidence about what the current code actually does, with the hardware, the
-> configuration and the workload named so that anyone can repeat it and get an
-> answer they can check.
+> about future versions, and not a comparison with any other chain. What this file
+> adds is evidence about what the current code actually does, with the hardware,
+> the configuration and the workload named so that anyone can repeat it and get
+> an answer they can check.
 
 ## 1. Command
 
