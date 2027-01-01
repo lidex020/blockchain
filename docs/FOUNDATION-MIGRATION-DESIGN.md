@@ -102,41 +102,43 @@ including the dead wallet's balance — is identical on every node. The sweep is
 therefore deterministic: all validators produce the same deltas, the same
 `migrationExecuted` flag, and the same app hash.
 
-### 3.5 Wiring (proposal — not yet applied)
+### 3.5 Wiring (implemented, inactive)
 
-The migration is wired into the block pipeline alongside the vesting release,
-**gated by the activation height** so it is a no-op before activation:
+The migration is wired into the block pipeline, **gated by the activation
+height** so it is a no-op before activation. It is committed and tested but
+**not deployed**; `activationHeight` remains `null`.
 
 1. In `Protocol.applyBlock`, after `_syncModuleBalances` and before
-   `ledger.planBlock`, read the dead wallet balances from execution **only
-   when the migration is active**:
+   `ledger.planBlock`, the protocol reads the dead wallet balances from
+   execution **only when the migration is active** and passes them as
+   `deadBalances`:
 
    ```js
    const deadBalances = {};
-   if (migrationActiveAt(TREASURY_MIGRATION, chainId, height)) {
+   if (migrationActiveAt(TREASURY_MIGRATION, this.ledger.chainId, height)) {
      for (const [key, sweep] of Object.entries(TREASURY_MIGRATION.sweeps)) {
        deadBalances[key] = await execution.balance(sweep.dead);
      }
    }
-   const plan = this.ledger.planBlock({
-     height, fees, validators, communityClaims, deadBalances,
-   });
+   const plan = this.ledger.planBlock({ height, fees, validators, communityClaims, deadBalances });
    ```
 
-2. In `Ledger.planBlock`, add a step (after the vesting-release loop) that,
-   for each key, calls `planSweep(...)` with `ctx.deadBalances[key]` and
-   `this.state.migrationExecuted?.[key]`. On a non-null result:
-   - append the deltas to `deltas`,
-   - set `this.state.migrationExecuted[key] = true`,
-   - `this._record({ type: 'dead-wallet-migration', key, amount: <balance> })`.
+2. In `Ledger.planBlock`, a step (3b, after the vesting-release loop) calls
+   `planSweep(...)` for each key with `ctx.deadBalances[key]` and
+   `this.state.migrationExecuted?.[key]`. On a non-null result it appends the
+   deltas, sets `this.state.migrationExecuted[key] = true`, and records
+   `{ type: 'dead-wallet-migration', key, amount }`.
 
-3. Add `migrationExecuted` to `Ledger.serialize()` / `fromSerialized()` so it
-   persists and is part of the app hash. **This changes the serialized state
-   shape, so it is only safe as part of a coordinated upgrade** (see §5).
+3. `migrationExecuted` is part of `Ledger.serialize()` / `fromSerialized()`, so
+   it persists, is identical on every node, and feeds the app hash.
 
-The deltas then flow through the normal `execution.applyDeltas(deltas)` path,
-and the conservation assertion after the block proves the transfer was
-balanced.
+The deltas flow through the normal `execution.applyDeltas(deltas)` path, and the
+conservation assertion after the block proves the transfer was balanced.
+
+Tests: `tests/26-treasury-migration.test.js` (unit + scenario fixture
+`tests/fixtures/treasury-migration-scenario.js`) verifies the no-op-before
+activation, the exactly-once sweep, the drained dead wallet, the credited real
+wallet, the guard, and serialization round-trip.
 
 ## 4. Safety properties
 

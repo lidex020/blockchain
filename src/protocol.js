@@ -27,6 +27,7 @@ const { Staking, normalize } = require('./staking');
 const { SYSTEM, REWARDS, STAKING: STAKING_C, VERSION, BLOCK } = require('./constants');
 const { hashObject } = require('./crypto');
 const { ExecutionError } = require('./execution');
+const { TREASURY_MIGRATION, migrationActiveAt } = require('./treasury-migration');
 
 const MODULE_ACCOUNTS = [
   SYSTEM.moduleAddress,
@@ -204,11 +205,24 @@ class Protocol {
     // ---- 4/5/6/7. ledger transition --------------------------------------
     await this._syncModuleBalances(execution);
     const communityClaims = this.staking.takePayableClaims();
+
+    // Read dead-wallet balances for the one-time migration. Only at the
+    // migration's activation block, so it is a no-op at every other height.
+    // The swept amount is the dead wallet's actual balance at this block;
+    // every validator computes the same state, so this is deterministic.
+    const deadBalances = {};
+    if (migrationActiveAt(TREASURY_MIGRATION, this.ledger.chainId, height)) {
+      for (const [key, sweep] of Object.entries(TREASURY_MIGRATION.sweeps)) {
+        deadBalances[key] = await execution.balance(sweep.dead);
+      }
+    }
+
     const plan = this.ledger.planBlock({
       height,
       fees: feesCollected,
       validators: this.staking.activeSet(),
       communityClaims,
+      deadBalances,
     });
     const deltas = [...plan.deltas];
 

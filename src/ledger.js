@@ -17,6 +17,8 @@
 
 const { COIN, ALLOCATIONS, SYSTEM, REWARDS, FEES, COMMUNITY, VERSION } = require('./constants');
 const { hashObject } = require('./crypto');
+const { TREASURY_ROUTING, resolveTreasuryRecipient, resolveFoundationVesting } = require('./treasury-routing');
+const { TREASURY_MIGRATION, planSweep } = require('./treasury-migration');
 
 const BPS = REWARDS.bpsDenominator;
 
@@ -56,6 +58,7 @@ class Ledger {
     this.validatorFeeBps = params.validatorFeeBps ?? FEES.validatorFeeBps;
     this.blockSubsidy = params.blockSubsidy ?? REWARDS.blockSubsidy;
     this.allocations = params.allocations ?? ALLOCATIONS;
+    this.chainId = params.chainId;
     this.roundBudget = params.communityRoundBudget ?? COMMUNITY.roundBudget;
     this.roundBlocks = params.communityRoundBlocks ?? COMMUNITY.roundBlocks;
 
@@ -75,6 +78,13 @@ class Ledger {
       totals: { validatorRewards: 0n, communityRewards: 0n, feeRevenue: 0n, feesBurned: 0n, feesToValidators: 0n },
       /** Number of protocol blocks applied. */
       height: 0,
+      /**
+       * Exactly-once guard for the one-time dead-wallet migration. Keyed by
+       * allocation; set when that allocation's stranded balance is swept.
+       * Part of the serialized state so it persists and is identical on every
+       * node. Only ever set at the migration's activation block.
+       */
+      migrationExecuted: {},
       /** Hash chain over ledger events (bounded, for audit and appHash). */
       eventRoot: new Uint8Array(32),
       eventCount: 0,
@@ -228,14 +238,15 @@ class Ledger {
     // 3. Vesting releases for genesis-locked allocations.
     for (const [key, cfg] of Object.entries(this.allocations)) {
       if (cfg.issuance !== 'genesis-locked' || key === 'community') continue;
-      const amount = this._vestingRelease(key, cfg, height);
+      const vesting = resolveFoundationVesting(TREASURY_ROUTING, this.chainId, height, key, cfg);
+      const amount = this._vestingRelease(key, vesting, height);
       if (amount > 0n) {
         const total = this.state.locked[vestingModuleKey(key)];
         const released = amount > total ? total : amount;
         if (released > 0n) {
           deltas.push({ address: SYSTEM.vestingAddress, amount: -released, reason: `vesting-release:${key}` });
           deltas.push({
-            address: this.treasuryRecipientFor(key),
+            address: this.treasuryRecipientFor(key, height),
             amount: released,
             reason: `vesting-release:${key}`,
           });
@@ -244,6 +255,28 @@ class Ledger {
           events.push({ type: 'unlock', reason: `vesting:${key}`, amount: released });
           this._record({ type: 'unlock', reason: `vesting:${key}`, amount: released });
         }
+      }
+    }
+
+    // 3b. One-time dead-wallet migration (exactly-once, activation-gated).
+    //     Inactive unless TREASURY_MIGRATION.activationHeight is set AND this
+    //     block is exactly that height. Reads the dead wallet's current balance
+    //     (supplied in ctx.deadBalances by the protocol) and sweeps it to the
+    //     verified real wallet. Guarded by migrationExecuted so it never runs
+    //     twice. Bundled with TREASURY_ROUTING activation at the same height so
+    //     the activation block's own vesting release is redirected to the real
+    //     wallet and no residue strands.
+    for (const key of Object.keys(TREASURY_MIGRATION.sweeps)) {
+      const sweep = planSweep(
+        TREASURY_MIGRATION, this.chainId, height, key,
+        ctx.deadBalances?.[key], this.state.migrationExecuted?.[key],
+      );
+      if (sweep) {
+        deltas.push(...sweep);
+        this.state.migrationExecuted[key] = true;
+        const amount = sweep[1].amount;
+        events.push({ type: 'dead-wallet-migration', key, amount });
+        this._record({ type: 'dead-wallet-migration', key, amount });
       }
     }
 
@@ -285,11 +318,11 @@ class Ledger {
   }
 
   /** Locked allocations pay into a per-allocation module account. */
-  treasuryRecipientFor(key) {
-    // 0xF5..0010 + index range keeps these addresses deterministic.
+  treasuryRecipientFor(key, height) {
+    // Preserve the legacy recipient before the (currently disabled) upgrade.
     const idx = Object.keys(this.allocations).indexOf(key);
     const hex = (0xf570_0010 + idx * 0x100).toString(16).padStart(40, '0');
-    return '0x' + hex;
+    return resolveTreasuryRecipient(TREASURY_ROUTING, this.chainId, height, key, '0x' + hex);
   }
 
   /** Linear release with an optional cliff, measured in blocks. */
@@ -419,6 +452,7 @@ class Ledger {
         claims: this.state.communityRound.claims,
       },
       totals: mapValues(this.state.totals, (v) => v.toString()),
+      migrationExecuted: { ...(this.state.migrationExecuted ?? {}) },
       eventCount: this.state.eventCount,
       eventRoot: '0x' + Buffer.from(this.state.eventRoot).toString('hex'),
     };
@@ -437,6 +471,7 @@ class Ledger {
       released: mapValues(obj.released ?? {}, (v) => BigInt(v)),
       communityRound: { index: obj.communityRound.index, spent: BigInt(obj.communityRound.spent), claims: obj.communityRound.claims },
       totals: mapValues(obj.totals, (v) => BigInt(v)),
+      migrationExecuted: { ...(obj.migrationExecuted ?? {}) },
       eventRoot: Uint8Array.from(Buffer.from(obj.eventRoot.slice(2), 'hex')),
     };
     l._genesisApplied = true;
