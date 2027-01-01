@@ -183,6 +183,18 @@ p:last-child { margin-bottom: 0; }
 }
 .stat-card.unavailable .stat-value { color: var(--muted); font-size: 18px; }
 
+/* ---------- live data spinner ---------- */
+.live-spin {
+  display: inline-block;
+  width: 16px; height: 16px;
+  border: 2px solid var(--green-pale);
+  border-top-color: var(--green);
+  border-radius: 50%;
+  animation: live-spin 0.7s linear infinite;
+  vertical-align: middle;
+}
+@keyframes live-spin { to { transform: rotate(360deg); } }
+
 /* ---------- live ticker strip ---------- */
 .live-strip {
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px;

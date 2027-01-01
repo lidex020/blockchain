@@ -139,9 +139,7 @@
             <p class="desc">${d.summary}</p>
             <div class="doc-actions">
               <button class="btn sm" data-read="${d.id}">Read</button>
-              ${d.status === 'published'
-                ? `<a class="btn sm ghost" href="assets/pdf/${d.id}.pdf" target="_blank" rel="noopener">Download PDF</a>`
-                : `<button class="btn sm ghost" disabled>PDF Coming Soon</button>`}
+              <a class="btn sm ghost" href="assets/pdf/${d.id}.pdf" target="_blank" rel="noopener">Download PDF</a>
             </div>
             <div class="doc-body" id="body-${d.id}" hidden></div>
           </div>`).join('')}

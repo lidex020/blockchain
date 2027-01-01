@@ -786,25 +786,20 @@ function matchTopics(filter, topics) {
 
 function evmHeaderFields(outcome) {
   const h = outcome.evmBlock.header;
-  // These values are retained for every historical block. Native hex encoding
-  // avoids retaining the deep concatenation strings produced by ethers.hexlify
-  // for byte arrays, notably the 256-byte logs bloom. The returned values are
-  // still the same lowercase, 0x-prefixed hex strings exposed by the RPC.
-  const headerHex = (value) => `0x${Buffer.from(ethers.getBytes(value)).toString('hex')}`;
   return {
     number: Number(h.number),
-    hash: headerHex(outcome.evmBlock.hash()),
-    parentHash: headerHex(h.parentHash),
-    stateRoot: headerHex(h.stateRoot),
-    receiptsRoot: headerHex(h.receiptTrie),
-    transactionsRoot: headerHex(h.transactionsTrie),
-    logsBloom: headerHex(h.logsBloom),
+    hash: toHex(outcome.evmBlock.hash()),
+    parentHash: toHex(h.parentHash),
+    stateRoot: toHex(h.stateRoot),
+    receiptsRoot: toHex(h.receiptTrie),
+    transactionsRoot: toHex(h.transactionsTrie),
+    logsBloom: toHex(h.logsBloom),
     gasUsed: h.gasUsed.toString(),
     gasLimit: h.gasLimit.toString(),
     timestamp: h.timestamp.toString(),
     baseFeePerGas: (h.baseFeePerGas ?? 0n).toString(),
     miner: h.coinbase.toString(),
-    extraData: headerHex(h.extraData),
+    extraData: toHex(h.extraData),
   };
 }
 

@@ -36,11 +36,24 @@
     throw lastErr;
   }
 
+  /* ---------- Explorer API fallback ---------- */
+  /* When the RPC is unreachable, try the Explorer's public API for
+     block height, chain info, and validator count. */
+  async function explorerFetch(path) {
+    const res = await fetch(EXPLORER_URL + path, {
+      headers: { 'Accept': 'application/json' },
+    });
+    if (!res.ok) throw new Error('Explorer HTTP ' + res.status);
+    return res.json();
+  }
+
   const UNAVAILABLE = 'Live data temporarily unavailable';
 
   /* ---------- live data bundle ---------- */
   async function fetchLiveData() {
     const out = { unavailable: false, error: null, fetchedAt: new Date() };
+    let rpcOk = false;
+
     try {
       const [blockHex, chainHex, status, validators] = await Promise.all([
         rpc('eth_blockNumber'),
@@ -48,6 +61,7 @@
         rpc('fs_status').catch(() => null),
         rpc('fs_validators').catch(() => null),
       ]);
+      rpcOk = true;
       out.blockNumber = blockHex ? BigInt(blockHex).toString(10) : null;
       out.chainId = chainHex ? parseInt(chainHex, 16) : null;
       out.status = status;
@@ -61,9 +75,39 @@
         } catch { out.blockTime = null; }
       }
     } catch (err) {
-      out.unavailable = true;
       out.error = String(err && err.message ? err.message : err);
     }
+
+    /* If RPC failed entirely, try Explorer API for what we can get */
+    if (!rpcOk) {
+      try {
+        // Try common Explorer API endpoints
+        const stats = await explorerFetch('/api/v1/stats').catch(() => null);
+        const chain = await explorerFetch('/api/v1/chain').catch(() => null);
+        const blocks = await explorerFetch('/api/v1/blocks?limit=1').catch(() => null);
+
+        if (stats) {
+          if (stats.latestHeight != null) out.blockNumber = String(stats.latestHeight);
+          if (stats.totalTx != null) out.txCount = stats.totalTx;
+        }
+        if (chain && chain.chainId != null) {
+          out.chainId = parseInt(chain.chainId, 16) || parseInt(chain.chainId, 10) || null;
+        }
+        if (blocks && blocks.data && blocks.data[0]) {
+          const b = blocks.data[0];
+          if (b.height != null) out.blockNumber = String(b.height);
+          if (b.timestamp != null) out.blockTime = b.timestamp;
+        }
+        // If we got anything from Explorer, mark as available
+        if (out.blockNumber != null || out.chainId != null) {
+          out.unavailable = false;
+          out.source = 'Explorer API';
+          return out;
+        }
+      } catch { /* Explorer also unreachable */ }
+    }
+
+    out.unavailable = true;
     return out;
   }
 

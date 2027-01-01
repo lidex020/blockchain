@@ -5,12 +5,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { ethers } = require('ethers');
 
-const { LidexBlock } = require('../block');
-const { evmHeaderFields } = require('../chain');
-const { createLogger } = require('../logger');
-
-const log = createLogger('abci-app');
-
 const BLOCK_ID_FLAG_ABSENT = 1;
 const BLOCK_ID_FLAG_COMMIT = 2;
 const BLOCK_ID_FLAG_NIL = 3;
@@ -88,8 +82,8 @@ class ABCIApplication {
   constructor({ chain, network, validatorMappings, stateFile }) {
     if (!chain) throw new TypeError('a LIDEX Chain instance is required');
     const networkName = String(network ?? '').toLowerCase();
-    if (networkName !== 'devnet' && networkName !== 'testnet' && networkName !== 'mainnet') {
-      throw new Error('the CometBFT ABCI application requires an explicit devnet, testnet or mainnet configuration');
+    if (networkName !== 'devnet' && networkName !== 'testnet') {
+      throw new Error('the CometBFT ABCI application is limited to explicit devnet/testnet configurations');
     }
     if (!Array.isArray(validatorMappings)) throw new TypeError('an explicit validator public-key mapping array is required');
     this.chain = chain;
@@ -219,79 +213,32 @@ class ABCIApplication {
       return null;
     }
     const active = this.activeMappings(this.chain.protocol.staking.activeSet());
-    const activeByAddress = new Map(active.map((entry) => [entry.mapping.cometAddress, entry]));
+    const byAddress = new Map(active.map((entry) => [entry.mapping.cometAddress, entry]));
     const votes = commitInfo?.votes;
-    // Do NOT require a vote from every validator. CometBFT's decided_last_commit
-    // carries only the validators that voted at the previous height; one that
-    // was down is simply absent. Requiring votes.length === active.length made
-    // a single missed vote reject every subsequent proposal forever, which is
-    // exactly how this network halted at height 78484: v1's app was stopped, it
-    // missed one round, and from then on no validator could accept a block.
-    //
-    // Consensus safety is enforced by the quorum test further down (signed
-    // power must exceed 2/3 of the active set) and by per-vote validation
-    // (known address, exact voting power, valid block-id flag, no duplicates).
-    // Those are the properties that matter; a full turnout is not one of them.
-    if (!Array.isArray(votes)) {
-      throw new Error('ABCI decided_last_commit is missing its vote list');
+    if (!Array.isArray(votes) || votes.length !== active.length) {
+      throw new Error('ABCI decided_last_commit must account for every validator in the previous LIDEX active set');
     }
-    // The commit describes the validator set at the PREVIOUS height, which is
-    // not necessarily the set computed here. This app returns an empty
-    // validator list from InitChain and never pushes a ValidatorUpdate, so the
-    // set CometBFT holds is frozen at genesis while the set that follows stake
-    // and jail status moves underneath it. A validator jailed by the very block
-    // being simulated is therefore absent from `active` and still present in
-    // the commit -- which is exactly how this network halted at 78484:
-    // validator-2 missed 50 blocks, was jailed and slashed to 100 bps, the
-    // app's set dropped to three, and every later proposal was rejected
-    // because its commit still carried validator-2's vote.
-    //
-    // Votes are therefore matched against the validator mapping registry, which
-    // covers every validator CometBFT can legitimately have, rather than
-    // against the current active set. An address with no mapping at all is
-    // still a hard error: only a mapped validator may appear in a commit.
     let signedPower = 0n;
     const signers = [];
     const seen = new Set();
-    // Quorum is computed over every validator that is active now or that voted
-    // in this commit, so a validator dropping out of the active set cannot
-    // shrink the denominator and make a weak commit look strong.
-    const quorumPower = new Map(active.map((entry) => [entry.mapping.cometAddress, entry.power]));
     for (const vote of votes) {
       const validator = vote.validator ?? {};
       const address = hex(validator.address);
-      const mapping = this.mappingsByCometAddress.get(address);
-      if (!mapping || seen.has(address)) {
-        // Name the offending value. "unknown or duplicate" on its own sent an
-        // operator hunting in the wrong place: it does not say WHICH address,
-        // whether it was a duplicate or an unknown one, or what the active set
-        // actually contains. All three are needed to tell a bad vote apart from
-        // a mapping problem.
-        throw new Error(
-          `ABCI commit contains an unknown or duplicate CometBFT validator address: ` +
-          `address=0x${address} ${mapping ? 'is a duplicate vote' : 'has no LIDEX validator mapping'}; ` +
-          `active=[${[...activeByAddress.keys()].join(',')}]; voted=[${votes.map((v) => hex(v.validator?.address)).join(',')}]`
-        );
-      }
+      const mapped = byAddress.get(address);
+      if (!mapped || seen.has(address)) throw new Error('ABCI commit contains an unknown or duplicate CometBFT validator address');
       seen.add(address);
       const power = BigInt(validator.votingPower?.toString?.() ?? validator.votingPower ?? 0);
-      const activeEntry = activeByAddress.get(address);
-      if (activeEntry) {
-        // A validator still in the set must also agree on power, which is the
-        // one place a mapping and a live chain can be compared cheaply.
-        if (power !== activeEntry.power) throw new Error(`CometBFT voting power differs from LIDEX for validator ${activeEntry.mapping.operator}`);
-      }
-      if (!quorumPower.has(address)) quorumPower.set(address, power);
+      if (power !== mapped.power) throw new Error(`CometBFT voting power differs from LIDEX for validator ${mapped.mapping.operator}`);
       const flag = Number(vote.blockIdFlag ?? 0);
       if (![BLOCK_ID_FLAG_ABSENT, BLOCK_ID_FLAG_COMMIT, BLOCK_ID_FLAG_NIL].includes(flag)) {
         throw new Error('ABCI commit contains an unknown block ID flag');
       }
       if (flag === BLOCK_ID_FLAG_COMMIT) {
         signedPower += power;
-        signers.push(mapping.operator);
+        signers.push(mapped.mapping.operator);
       }
     }
-    const totalPower = [...quorumPower.values()].reduce((sum, power) => sum + power, 0n);
+    const totalPower = active.reduce((sum, entry) => sum + entry.power, 0n);
     const quorum = (totalPower * 2n) / 3n + 1n;
     if (signedPower < quorum) throw new Error('ABCI previous-height commit does not contain a CometBFT quorum');
     return signers;
@@ -313,25 +260,7 @@ class ABCIApplication {
     return txs.map((tx) => `0x${hex(tx)}`);
   }
 
-  /**
-   * Resolve a CometBFT proposer address to the mapped LIDEX operator EVM
-   * address. CometBFT v0.38+ always sends proposer_address; older test
-   * clients may omit it, in which case the zero address is recorded rather
-   * than inventing a proposer. An address with no mapping is a hard error:
-   * only mapped validators may propose.
-   */
-  proposerOperator(proposerAddress) {
-    if (proposerAddress === undefined || proposerAddress === null) {
-      return '0x0000000000000000000000000000000000000000';
-    }
-    const cometAddress = hex(proposerAddress);
-    if (!cometAddress) return '0x0000000000000000000000000000000000000000';
-    const mapping = this.mappingsByCometAddress.get(cometAddress);
-    if (!mapping) throw new Error(`ABCI proposer address ${cometAddress} has no LIDEX validator mapping`);
-    return mapping.operator;
-  }
-
-  async simulate({ height, time, txs, commitInfo, misbehavior = [], proposerAddress }) {
+  async simulate({ height, time, txs, commitInfo, misbehavior = [] }) {
     if (misbehavior.length) {
       throw new Error('CometBFT misbehavior has no verified LIDEX evidence mapping in this vertical slice');
     }
@@ -339,8 +268,6 @@ class ABCIApplication {
     if (blockHeight !== this.height + 1) throw new Error(`ABCI block height ${blockHeight} is not the next height ${this.height + 1}`);
     const timestamp = this.timestampSeconds(time);
     const lastCommitSigners = this.signersFromCommit(commitInfo, blockHeight);
-    const proposer = this.proposerOperator(proposerAddress);
-    const round = safeNumber(commitInfo?.round ?? 0, 'commit round');
     const outcome = await this.chain.execution.queue(() => this.chain.execution._executeBlock({
       parentBlock: this.chain.headEvmBlock,
       txs: txs.map((raw) => ({ raw })),
@@ -357,7 +284,7 @@ class ABCIApplication {
       consensusAddress: validator.consensusAddress,
       power: BigInt(validator.power),
     })));
-    return { height: blockHeight, timestamp, txs, commitVotes: serializeVoteInfo(commitInfo), outcome, proposer, round };
+    return { height: blockHeight, timestamp, txs, commitVotes: serializeVoteInfo(commitInfo), outcome };
   }
 
   prepareProposal(request) {
@@ -389,20 +316,7 @@ class ABCIApplication {
         misbehavior: request.misbehavior,
       });
       return { status: 1 };
-    } catch (error) {
-      // Rejecting is correct, but rejecting silently is not. CometBFT reports
-      // this as "state machine rejected a proposed block ... prevoting nil
-      // err=null", which names no cause, and every validator rejecting for the
-      // same reason leaves the chain stuck with nothing in either log to
-      // explain it. Keep the reason here; a rejected proposal is a
-      // consensus-visible event and someone will have to diagnose it.
-      log.error('rejected a proposed block', {
-        height: request.height,
-        round: request.round,
-        txs: (request.txs ?? []).length,
-        err: error?.message ?? String(error),
-        stack: error?.stack ? String(error.stack).split('\n').slice(0, 3).join(' | ') : undefined,
-      });
+    } catch {
       return { status: 2 };
     }
   }
@@ -445,7 +359,6 @@ class ABCIApplication {
       time: request.time,
       txs,
       commitInfo: request.decidedLastCommit,
-      proposerAddress: request.proposerAddress,
     });
     const previousSet = this.chain.protocol.staking.activeSet();
     const nextSet = (result.outcome.activeValidators ?? []).map((validator) => ({
@@ -526,71 +439,27 @@ class ABCIApplication {
     }
   }
 
-  /**
-   * Read the journal as a stream of records, one line at a time.
-   *
-   * `readFileSync` + `split('\n')` held the whole journal as a string and again
-   * as an array of lines before a single block was replayed. At ~78k blocks
-   * that is several hundred MB of avoidable garbage on top of the execution
-   * working set, and recovery died with "Ineffective mark-compacts near heap
-   * limit" against a 2 GB cap.
-   *
-   * This yields rather than returning an array, and that distinction is the
-   * whole point. A previous version streamed the *parsing* but still pushed
-   * every record into a `records` array and returned it, so retention stayed
-   * O(blocks) while the comment claimed otherwise. It survived at 78k blocks
-   * and died at 158k with a 4 GB cap, which is exactly the linear growth the
-   * array implied. Now memory is one line plus a 1 MB read buffer regardless
-   * of chain length.
-   *
-   * Validation and failure behaviour are deliberately identical: a missing
-   * trailing newline is a torn final record, malformed JSON names its line, an
-   * out-of-sequence height is inconsistent, and nothing is ever repaired in
-   * place.
-   */
-  *readJournal() {
-    if (!fs.existsSync(this.stateFile)) return;
-    const fd = fs.openSync(this.stateFile, 'r');
-    try {
-      const buf = Buffer.allocUnsafe(1024 * 1024);
-      let carry = '';
-      let lineNumber = 0;
-      let recordCount = 0;
-      const consume = (line) => {
-        lineNumber += 1;
-        if (!line) return null;
-        let record;
-        try {
-          record = JSON.parse(line);
-        } catch {
-          throw new Error(`ABCI state journal ${this.stateFile} has malformed record ${lineNumber}; preserve the file and diagnose a separate copy`);
-        }
-        if (!Number.isSafeInteger(record.height) || record.height !== recordCount + 1 || !Array.isArray(record.txs) || !Array.isArray(record.commitVotes)) {
-          throw new Error(`ABCI state journal ${this.stateFile} is inconsistent at record ${lineNumber}; preserve the file and diagnose a separate copy`);
-        }
-        recordCount += 1;
-        return record;
-      };
-      for (;;) {
-        const read = fs.readSync(fd, buf, 0, buf.length, null);
-        if (read <= 0) break;
-        carry += buf.toString('utf8', 0, read);
-        let newline = carry.indexOf('\n');
-        while (newline !== -1) {
-          const record = consume(carry.slice(0, newline));
-          carry = carry.slice(newline + 1);
-          newline = carry.indexOf('\n');
-          if (record) yield record;
-        }
-      }
-      // Anything left over means the file did not end in a newline: a torn
-      // final record, which must fail rather than be replayed.
-      if (carry.length) {
-        throw new Error(`ABCI state journal ${this.stateFile} has a torn final record; preserve the file and diagnose a separate copy`);
-      }
-    } finally {
-      fs.closeSync(fd);
+  readJournal() {
+    if (!fs.existsSync(this.stateFile)) return [];
+    const raw = fs.readFileSync(this.stateFile, 'utf8');
+    if (raw && !raw.endsWith('\n')) {
+      throw new Error(`ABCI state journal ${this.stateFile} has a torn final record; preserve the file and diagnose a separate copy`);
     }
+    const records = [];
+    for (const [index, line] of raw.split('\n').entries()) {
+      if (!line) continue;
+      let record;
+      try {
+        record = JSON.parse(line);
+      } catch {
+        throw new Error(`ABCI state journal ${this.stateFile} has malformed record ${index + 1}; preserve the file and diagnose a separate copy`);
+      }
+      if (!Number.isSafeInteger(record.height) || record.height !== records.length + 1 || !Array.isArray(record.txs) || !Array.isArray(record.commitVotes)) {
+        throw new Error(`ABCI state journal ${this.stateFile} is inconsistent at record ${index + 1}; preserve the file and diagnose a separate copy`);
+      }
+      records.push(record);
+    }
+    return records;
   }
 
   voteInfoFromRecord(record) {
@@ -617,43 +486,13 @@ class ABCIApplication {
     if (String(outcome.appHash).toLowerCase() !== String(record.appHash).toLowerCase()) {
       throw new Error(`ABCI replay app-hash mismatch at height ${record.height}; preserve the journal and diagnose a separate copy`);
     }
-    this.publishCommittedState(record.height, outcome, record);
+    this.publishCommittedState(record.height, outcome);
     return outcome;
   }
 
-  /**
-   * Publish a committed block to the Chain indexes that RPC, WebSocket and
-   * explorer reads depend on (blocks, receipts, head, EVM headers) and fire
-   * the same onCommitted hooks the custom-consensus path fires. Without
-   * this, an ABCI-driven node executes blocks but serves stale reads:
-   * eth_blockNumber would stay at genesis while CometBFT advances.
-   *
-   * Persistence deliberately stays in the ABCI journal (see commit()): the
-   * Chain block log is not appended here, so a restart replays genesis from
-   * the Chain store and then the journal, exactly once each.
-   */
-  publishCommittedState(height, outcome, record = {}) {
+  publishCommittedState(height, outcome) {
     this.height = height;
     this.appHash = String(outcome.appHash);
-    const block = LidexBlock.assemble({
-      chainId: String(this.chain.chainId),
-      height,
-      time: Number(record.timestamp ?? 0) * 1000,
-      round: Number(record.round ?? 0),
-      proposer: record.proposer ?? '0x0000000000000000000000000000000000000000',
-      parentHash: this.chain.head.hash,
-      txs: record.txs ?? outcome.transactions.map((tx) => ethers.hexlify(tx.serialize())),
-      evidence: [],
-      lastCommit: null,
-      stateRoot: String(outcome.stateRoot),
-      appHash: String(outcome.appHash),
-      validatorsHash: ethers.hexlify(outcome.validatorsHash),
-      gasUsed: outcome.gasUsed,
-      gasLimit: this.chain.params.blockGasLimit,
-    });
-    this.chain._register(block, outcome.receipts);
-    this.chain.evmHeaders.set(height, outcome.evmHeader ?? evmHeaderFields(outcome));
-    this.chain.head = block;
     this.chain.headEvmBlock = outcome.evmBlock;
     this.chain.execution.headBlock = outcome.evmBlock;
     this.chain.stateRoot = String(outcome.stateRoot);
@@ -667,13 +506,6 @@ class ABCIApplication {
     for (const tx of outcome.transactions) {
       this.chain.nonceCache.set(normalizedAddress(tx.getSenderAddress().toString()), Number(tx.nonce) + 1);
     }
-    for (const hook of this.chain._committedHooks) {
-      try {
-        hook(block, outcome, 'cometbft-abci');
-      } catch {
-        // Hook failures (e.g. a closed WebSocket) must not fail the commit.
-      }
-    }
   }
 
   async commit() {
@@ -684,8 +516,6 @@ class ABCIApplication {
       timestamp: pending.timestamp,
       txs: pending.txs.map((raw) => raw.toLowerCase()),
       commitVotes: pending.commitVotes,
-      proposer: pending.proposer,
-      round: pending.round,
       appHash: String(pending.outcome.appHash),
     };
     try {

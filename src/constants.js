@@ -12,34 +12,13 @@
 const CHAIN = {
   name: 'lidex',
   displayName: 'Lidex Blockchain',
-  /** EIP-155 chain id (decimal). Approved Mainnet chain id (owner-approved). */
+  /** EIP-155 chain id (decimal). Mainnet candidate. */
   chainId: 72122n,
   /** Human readable network identifiers used by wallets. */
   networkId: 72122,
   slip44: 721,
-  /**
-   * Where wallets and directories can fetch the network's artwork. Served by
-   * the explorer vhost, which is the only lidex.tech host on the VPS with a
-   * document root; the apex is served elsewhere. It is a URL, not an IPFS CID:
-   * ethereum-lists/chains `_data/icons` takes a CID and rejects a URL, and that
-   * separate registry record is produced by scripts/export-chainlist-entry.js.
-   */
-  iconUrl: 'https://explorer.lidex.tech/brand/lidex-network-512.png',
-  /**
-   * Devnet / local test fixture chain id. This is the id baked into the
-   * checked-in devnet fixture (seed `fs-testnet-seed`) and the historical
-   * local networks. It must never be reused for a public testnet or mainnet.
-   */
-  devnetChainId: 721220,
-  /**
-   * Public testnet chain id: UNASSIGNED. A public testnet must use a new,
-   * owner-approved chain id that is distinct from both the devnet id above
-   * and the mainnet candidate. It is supplied explicitly at testnet genesis
-   * creation time (scripts/init-testnet.js --chain-id) and is never defaulted
-   * here, so no code path can silently launch a public network on an
-   * unapproved id.
-   */
-  testnetChainId: null,
+  /** Testnet chain id used by the public/independent test network. */
+  testnetChainId: 721220,
 };
 
 const COIN = {

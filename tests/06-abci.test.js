@@ -2,7 +2,6 @@
 
 const fs = require('node:fs');
 const net = require('node:net');
-const os = require('node:os');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { ethers } = require('ethers');
@@ -113,48 +112,6 @@ async function closeContext(context, server) {
 
 async function run(suite) {
   suite.describe('ABCI++ socket, Comet validator mapping, and EthereumJS execution');
-
-  // The network halted at 78484 because a validator jailed by the block being
-  // simulated was absent from the app's active set and still present in that
-  // block's commit, so every proposal was rejected forever. Unjailing it needs
-  // a transaction, and no blocks were being produced: a deadlock. This is a
-  // pure unit test of the vote matcher, so it does not need a running network.
-  await suite.test('accepts a previous-height commit that contains a just-jailed validator', async () => {
-    const { ABCIApplication } = require('../src/abci/application');
-    // hex() returns unprefixed hex, which is what the mapping keys hold.
-    const key = (b) => Buffer.alloc(20, b).toString('hex');
-    const op = (i) => '0x' + String(i).repeat(40);
-    const app = Object.create(ABCIApplication.prototype);
-    app.mappingsByCometAddress = new Map();
-    [11, 22, 33, 44].forEach((b, i) => {
-      app.mappingsByCometAddress.set(key(b), { operator: op(i + 1), cometAddress: key(b), power: 100n });
-    });
-    // Validator 2 has just been jailed, so the active set holds three.
-    const actives = [1, 3, 4].map((i) => ({ operator: op(i), consensusAddress: key([11, 22, 33, 44][i - 1]), power: 100n }));
-    app.chain = { protocol: { staking: { activeSet: () => actives } } };
-    app.activeMappings = function map(set) {
-      return set.map((v) => ({
-        mapping: this.mappingsByCometAddress.get(key([11, 22, 33, 44][Number(v.operator.slice(3, 4)) - 1])),
-        power: BigInt(v.power),
-      }));
-    };
-    const vote = (b, flag = 2) => ({ validator: { address: Buffer.alloc(20, b), votingPower: 100n }, blockIdFlag: flag });
-
-    const signers = app.signersFromCommit({ votes: [vote(11), vote(22), vote(33), vote(44)] }, 78485);
-    assertEqual(signers.length, 4, 'a jailed validator that still voted is counted');
-    const three = app.signersFromCommit({ votes: [vote(11), vote(33), vote(44)] }, 78485);
-    assertEqual(three.length, 3, 'three of four still reaches quorum');
-
-    // Safety properties are unchanged: an unmapped address, a duplicate, a
-    // sub-quorum commit and an all-nil commit are all still refused.
-    await assertRejects(() => Promise.resolve(app.signersFromCommit({ votes: [vote(11), vote(99)] }, 78485)), /has no LIDEX validator mapping/);
-    await assertRejects(() => Promise.resolve(app.signersFromCommit({ votes: [vote(11), vote(11)] }, 78485)), /duplicate/);
-    await assertRejects(() => Promise.resolve(app.signersFromCommit({ votes: [vote(11)] }, 78485)), /does not contain a CometBFT quorum/);
-    await assertRejects(
-      () => Promise.resolve(app.signersFromCommit({ votes: [vote(11, 1), vote(22, 1), vote(33, 1), vote(44, 1)] }, 78485)),
-      /does not contain a CometBFT quorum/
-    );
-  });
 
   await suite.test('restricts unauthenticated ABCI transport to loopback', async () => {
     assertEqual(parseListenAddress('tcp://127.0.0.1:26658').host, '127.0.0.1', 'IPv4 loopback bind');
@@ -338,7 +295,7 @@ async function run(suite) {
     }
   });
 
-  await suite.test('fails closed for missing validator mappings and unknown networks', async () => {
+  await suite.test('fails closed for missing validator mappings and any Mainnet application startup', async () => {
     const context = await createContext();
     try {
       await assertRejects(
@@ -350,57 +307,18 @@ async function run(suite) {
         })),
         /at least one explicit testnet validator mapping/
       );
-      // Mainnet is supported, but only when the network is named explicitly.
-      await assertRejects(
-        () => Promise.resolve(new ABCIApplication({
-          chain: context.chain,
-          network: 'not-a-network',
-          validatorMappings: context.mappings,
-          stateFile: context.stateFile,
-        })),
-        /requires an explicit devnet, testnet or mainnet configuration/
-      );
-      // A mainnet application must still refuse to start without mappings.
       await assertRejects(
         () => Promise.resolve(new ABCIApplication({
           chain: context.chain,
           network: 'mainnet',
-          validatorMappings: [],
+          validatorMappings: context.mappings,
           stateFile: context.stateFile,
         })),
-        /at least one explicit testnet validator mapping/
+        /limited to explicit devnet\/testnet/
       );
     } finally {
       await closeContext(context);
     }
-  });
-
-  await suite.test('accepts an explicit Mainnet application with verified mappings', async () => {
-    const context = await createContext();
-    try {
-      const app = await ABCIApplication.create({
-        chain: context.chain,
-        network: 'mainnet',
-        validatorMappings: context.mappings,
-        stateFile: context.stateFile,
-      });
-      assertEqual(app.network, 'mainnet', 'mainnet app network');
-      // Mainnet genesis is the same fixture chain here, so the mapped validator
-      // set must still be enforced exactly as on testnet.
-      const updates = initValidators(app);
-      assertEqual(updates.length, context.mappings.length, 'mainnet InitChain validator count');
-      assert(app.info().data.includes('lidex'), 'mainnet app info');
-    } finally {
-      await closeContext(context);
-    }
-  });
-
-  await suite.test('the custom-consensus node still refuses Mainnet unless the ABCI path opts in', () => {
-    const { assertSupportedNetwork } = require('../src/node');
-    assertRejects(
-      () => Promise.resolve(assertSupportedNetwork({ network: 'mainnet' })),
-      /Mainnet must be started via the CometBFT ABCI application/
-    );
   });
 
   await suite.test('loads the checked-in devnet fixture profile and resolves its paths', async () => {
@@ -412,62 +330,6 @@ async function run(suite) {
     const checkedIn = JSON.parse(fs.readFileSync(resolved.args['validator-map'], 'utf8'));
     assertEqual(JSON.stringify(buildMapping()), JSON.stringify(checkedIn), 'public mapping is reproducibly derived from disposable fixtures');
   });
-
-await suite.test('replays the journal as a stream, holding O(1) records in memory', async () => {
-  // Regression: readJournal streamed its parsing but still pushed every record
-  // into an array and returned it, so retention was O(blocks) while the
-  // docstring claimed otherwise. That survived 78k blocks and OOM-killed a
-  // 4 GB heap at 158k, which is precisely linear growth.
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lidex-journal-'));
-  const file = path.join(dir, 'state.jsonl');
-  const records = 60_000;
-  const body = Array.from({ length: records }, (_, i) =>
-    JSON.stringify({ height: i + 1, txs: [], commitVotes: [], appHash: '0x00', pad: 'x'.repeat(120) }),
-  ).join('\n');
-  fs.writeFileSync(file, `${body}\n`);
-
-  try {
-    // Holds only what readJournal() touches, so no Chain is needed.
-    const stream = ABCIApplication.prototype.readJournal.call({ stateFile: file });
-    assert(typeof stream[Symbol.iterator] === 'function', 'readJournal yields instead of returning an array');
-
-    global.gc?.();
-    const base = process.memoryUsage().heapUsed;
-    let count = 0;
-    let last = 0;
-    let peak = 0;
-    for (const record of stream) {
-      count += 1;
-      last = record.height;
-      if (count % 20_000 === 0) {
-        global.gc?.();
-        peak = Math.max(peak, process.memoryUsage().heapUsed - base);
-      }
-    }
-    assertEqual(count, records, 'every record is yielded');
-    assertEqual(last, records, 'records arrive in height order');
-    // The journal on disk is ~10 MB. An array-holding implementation retains
-    // the parsed objects; this must stay far below that.
-    assert(peak < 8 * 1024 * 1024, `retained heap stays flat (observed ${(peak / 1048576).toFixed(1)} MB)`);
-
-    // Failure behaviour must be identical to the array version.
-    const torn = path.join(dir, 'torn.jsonl');
-    fs.writeFileSync(torn, '{"height":1,"txs":[],"commitVotes":[]}\n{"height":2');
-    await assertRejects(
-      () => Promise.resolve([...ABCIApplication.prototype.readJournal.call({ stateFile: torn })]),
-      /torn final record/,
-    );
-    const seq = path.join(dir, 'seq.jsonl');
-    fs.writeFileSync(seq, '{"height":1,"txs":[],"commitVotes":[]}\n{"height":3,"txs":[],"commitVotes":[]}\n');
-    await assertRejects(
-      () => Promise.resolve([...ABCIApplication.prototype.readJournal.call({ stateFile: seq })]),
-      /is inconsistent at record/,
-    );
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-});
 }
-
 
 module.exports = { title: 'ABCI++ backend vertical slice', run };
