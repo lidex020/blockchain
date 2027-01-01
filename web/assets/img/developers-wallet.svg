@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" fill="none" role="img" aria-label="Wallet configuration visual — adding LIDEX Mainnet">
+  <rect x="0" y="0" width="640" height="480" rx="20" fill="#FFFFFF" stroke="#DDE7DF" stroke-width="1.5"/>
+  <!-- wallet card -->
+  <rect x="90" y="70" width="460" height="340" rx="20" fill="#FFFFFF" stroke="#DDE7DF" stroke-width="1.8"/>
+  <!-- card chip / header -->
+  <g>
+    <rect x="120" y="100" width="120" height="60" rx="12" fill="#FFFFFF"/>
+    <rect x="140" y="120" width="80" height="20" rx="6" fill="#1C8F3C" fill-opacity="0.85"/>
+    <rect x="140" y="148" width="60" height="8" rx="4" fill="#6BB588"/>
+  </g>
+  <!-- network row with check -->
+  <g>
+    <circle cx="150" cy="210" r="16" fill="#1C8F3C"/>
+    <path d="M143 210l5 5 10-11" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <rect x="180" y="198" width="200" height="24" rx="6" fill="#FFFFFF"/>
+    <rect x="180" y="232" width="140" height="10" rx="5" fill="#DDE7DF"/>
+  </g>
+  <!-- field rows -->
+  <g>
+    <rect x="120" y="275" width="380" height="40" rx="10" fill="#FFFFFF" stroke="#DDE7DF" stroke-width="1.2"/>
+    <rect x="140" y="288" width="120" height="14" rx="5" fill="#6BB588"/>
+    <rect x="300" y="288" width="160" height="14" rx="5" fill="#DDE7DF"/>
+    <rect x="120" y="325" width="380" height="40" rx="10" fill="#FFFFFF" stroke="#DDE7DF" stroke-width="1.2"/>
+    <rect x="140" y="338" width="120" height="14" rx="5" fill="#6BB588"/>
+    <rect x="300" y="338" width="160" height="14" rx="5" fill="#DDE7DF"/>
+  </g>
+  <!-- connect button -->
+  <rect x="180" y="380" width="280" height="40" rx="20" fill="#1C8F3C"/>
+  <rect x="230" y="393" width="180" height="14" rx="7" fill="#fff" fill-opacity="0.9"/>
+</svg>

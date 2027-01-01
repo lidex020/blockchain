@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" fill="none" role="img" aria-label="Code editor visual — Solidity development on LIDEX">
+  <rect x="0" y="0" width="640" height="480" rx="20" fill="#FFFFFF" stroke="#DDE7DF" stroke-width="1.5"/>
+  <!-- editor window -->
+  <rect x="50" y="50" width="540" height="380" rx="16" fill="#FFFFFF" stroke="#DDE7DF" stroke-width="1.5"/>
+  <!-- title bar -->
+  <rect x="50" y="50" width="540" height="46" rx="16" fill="#FFFFFF"/>
+  <rect x="50" y="80" width="540" height="16" fill="#FFFFFF"/>
+  <circle cx="78" cy="73" r="6" fill="#1C8F3C"/>
+  <circle cx="100" cy="73" r="6" fill="#23944A"/>
+  <circle cx="122" cy="73" r="6" fill="#6BB588"/>
+  <rect x="160" y="64" width="260" height="18" rx="9" fill="#fff" stroke="#DDE7DF" stroke-width="1"/>
+  <!-- line numbers -->
+  <g font-family="Consolas, Courier New, monospace" font-size="13" fill="#6BB588" text-anchor="end">
+    <text x="86" y="140">1</text><text x="86" y="170">2</text><text x="86" y="200">3</text>
+    <text x="86" y="230">4</text><text x="86" y="260">5</text><text x="86" y="290">6</text>
+    <text x="86" y="320">7</text><text x="86" y="350">8</text><text x="86" y="380">9</text>
+  </g>
+  <!-- code lines -->
+  <g>
+    <rect x="105" y="126" width="220" height="10" rx="5" fill="#1C8F3C"/>
+    <rect x="105" y="156" width="360" height="10" rx="5" fill="#5C6F65"/>
+    <rect x="105" y="186" width="180" height="10" rx="5" fill="#23944A"/>
+    <rect x="105" y="216" width="320" height="10" rx="5" fill="#5C6F65"/>
+    <rect x="105" y="246" width="280" height="10" rx="5" fill="#6BB588"/>
+    <rect x="105" y="276" width="340" height="10" rx="5" fill="#5C6F65"/>
+    <rect x="105" y="306" width="200" height="10" rx="5" fill="#1C8F3C"/>
+    <rect x="105" y="336" width="300" height="10" rx="5" fill="#5C6F65"/>
+    <rect x="105" y="366" width="160" height="10" rx="5" fill="#23944A"/>
+  </g>
+  <!-- deploy button -->
+  <rect x="430" y="380" width="120" height="36" rx="18" fill="#1C8F3C"/>
+  <rect x="450" y="393" width="80" height="10" rx="5" fill="#fff" fill-opacity="0.9"/>
+</svg>

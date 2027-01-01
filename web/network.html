@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Network — LIDEX</title>
+<meta name="description" content="LIDEX Mainnet network status and configuration: chain ID 72122, RPC, WebSocket, explorer, and live chain data fetched from the network." />
+<link rel="icon" type="image/png" href="brand/lidex-logo.png" />
+<link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <img src="brand/lidex-logo.png" alt="LIDEX logo" />
+      <span class="brand-text"><strong>LIDEX</strong><small>Blockchain</small></span>
+    </a>
+    <button class="nav-toggle" aria-label="Toggle navigation"><span></span><span></span><span></span></button>
+    <nav class="nav" aria-label="Main navigation">
+      <a href="index.html">Home</a>
+      <a href="blockchain.html">Blockchain</a>
+      <a href="network.html">Network</a>
+      <a href="ldx.html">LDX</a>
+      <a href="ecosystem.html">Ecosystem</a>
+      <a href="developers.html">Developers</a>
+      <a href="documents.html">Documents</a>
+    </nav>
+  </div>
+</header>
+
+<section class="page-hero">
+  <div class="wrap">
+    <div class="eyebrow">Network</div>
+    <h1>LIDEX Mainnet status</h1>
+    <p class="lead">Live chain data and the full network configuration. The figures below are fetched at runtime from the LIDEX mainnet RPC — if the RPC is unreachable, the page reports that instead of showing simulated data.</p>
+  </div>
+</section>
+
+<section class="section" style="padding-top:48px;">
+  <div class="wrap">
+    <div class="live-strip" style="margin-top:0;">
+      <div class="live-cell" data-live-cell>
+        <div class="l">Latest Block</div>
+        <div class="v" id="liveBlock">Loading…</div>
+        <div class="meta" id="liveBlockMeta"></div>
+      </div>
+      <div class="live-cell" data-live-cell>
+        <div class="l">Total Transactions</div>
+        <div class="v" id="liveTx">Loading…</div>
+        <div class="meta">on-chain, all time</div>
+      </div>
+      <div class="live-cell" data-live-cell>
+        <div class="l">Validators</div>
+        <div class="v" id="liveValidators">Loading…</div>
+        <div class="meta">securing the network</div>
+      </div>
+      <div class="live-cell" data-live-cell>
+        <div class="l">Chain ID</div>
+        <div class="v" id="liveChainId">Loading…</div>
+        <div class="meta"><span id="chainCheck" class="badge neutral">Checking…</span></div>
+      </div>
+    </div>
+    <p class="muted mt-2" style="font-size:13px;">Last updated: <span id="liveUpdated">—</span> · Data source: <a href="https://rpc.lidex.tech" target="_blank" rel="noopener noreferrer">rpc.lidex.tech</a> · If the network is unreachable, see the <a href="https://explorer.lidex.tech" target="_blank" rel="noopener noreferrer">Explorer</a>.</p>
+  </div>
+</section>
+
+<section class="section alt" id="config">
+  <div class="wrap">
+    <div class="section-head center">
+      <div class="eyebrow">Configuration</div>
+      <h2>Network configuration</h2>
+      <p>Everything a wallet or application needs to connect to LIDEX Mainnet.</p>
+    </div>
+    <div class="card" style="padding:0; overflow:hidden;">
+      <table class="kv-table">
+        <thead>
+          <tr><th>Property</th><th>Value</th><th>Notes</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Network</td><td class="val">LIDEX Mainnet</td><td>Live mainnet network</td></tr>
+          <tr><td>Type</td><td class="val">Independent EVM-Compatible Layer 1</td><td>EVM execution on a validator-signed Layer 1</td></tr>
+          <tr><td>Chain ID</td><td class="val">72122</td><td>Hex 0x119BA</td></tr>
+          <tr><td>Native Coin</td><td class="val">Lidex Coin (LDX)</td><td>Native coin — not a token, not ERC-20</td></tr>
+          <tr><td>Decimals</td><td class="val">18</td><td>Standard EVM precision</td></tr>
+          <tr><td>Max Supply</td><td class="val">100,000,000 LDX</td><td>Fixed maximum supply</td></tr>
+          <tr><td>RPC</td><td class="val">https://rpc.lidex.tech</td><td>JSON-RPC endpoint</td></tr>
+          <tr><td>WebSocket</td><td class="val">wss://ws.lidex.tech</td><td>WebSocket endpoint</td></tr>
+          <tr><td>Explorer</td><td class="val">https://explorer.lidex.tech</td><td>Block explorer</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="split">
+      <div class="split-text">
+        <div class="eyebrow">Endpoints</div>
+        <h2>Connect to the network</h2>
+        <p>Use the endpoints below to reach LIDEX Mainnet. The RPC accepts standard JSON-RPC requests; the WebSocket endpoint provides a persistent connection for subscriptions and live updates.</p>
+        <div class="code-block" style="margin-top:18px;">
+          <button class="copy-btn" data-copy="rpc-config">Copy</button>
+          <pre id="rpc-config"><span class="cmt"># JSON-RPC endpoint</span>
+<span class="key">https://rpc.lidex.tech</span>
+
+<span class="cmt"># WebSocket endpoint</span>
+<span class="key">wss://ws.lidex.tech</span>
+
+<span class="cmt"># Chain ID</span>
+<span class="key">72122</span> <span class="cmt">(hex 0x119BA)</span></pre>
+        </div>
+        <p class="mt-2" style="font-size:13.5px;"><a href="documents.html#network">Read the RPC and WebSocket references →</a></p>
+      </div>
+      <div class="split-art">
+        <img src="assets/img/network-dashboard.svg" alt="LIDEX network dashboard visual" />
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section alt">
+  <div class="wrap">
+    <div class="section-head center">
+      <div class="eyebrow">Status guide</div>
+      <h2>How to read the live figures</h2>
+    </div>
+    <div class="grid cols-3">
+      <div class="card">
+        <h3>Latest Block</h3>
+        <p class="muted">The number of the most recent block produced by the network, fetched from the live chain.</p>
+      </div>
+      <div class="card">
+        <h3>Total Transactions</h3>
+        <p class="muted">The cumulative number of transactions recorded on the chain, from authoritative chain data.</p>
+      </div>
+      <div class="card">
+        <h3>Validators</h3>
+        <p class="muted">The number of validators in the active set that sign and produce blocks on the network.</p>
+      </div>
+    </div>
+    <div class="notice mt-3">If the RPC or explorer is unreachable, the affected figures show <strong>“Live data temporarily unavailable”</strong> with a link to the explorer. LIDEX never displays simulated data.</div>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <img src="brand/lidex-logo.png" alt="LIDEX logo" />
+        <p>An independent, EVM-compatible Layer 1 blockchain with a live mainnet, native coin, and a full smart-contract environment.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Network</h4>
+        <a href="network.html">Network status</a>
+        <a href="network.html#config">Network configuration</a>
+        <a href="https://explorer.lidex.tech" target="_blank" rel="noopener noreferrer">Explorer</a>
+        <a href="ldx.html">LDX coin</a>
+      </div>
+      <div class="footer-col">
+        <h4>Build</h4>
+        <a href="developers.html">Developers</a>
+        <a href="documents.html">Documents</a>
+        <a href="blockchain.html">Blockchain</a>
+        <a href="ecosystem.html">Ecosystem</a>
+      </div>
+      <div class="footer-col">
+        <h4>Resources</h4>
+        <a href="https://rpc.lidex.tech" target="_blank" rel="noopener noreferrer">JSON-RPC</a>
+        <a href="https://ws.lidex.tech" target="_blank" rel="noopener noreferrer">WebSocket</a>
+        <a href="documents.html#security">Security &amp; transparency</a>
+        <a href="documents.html#legal">Legal &amp; policy</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <div class="footer-copy">© 2026 LIDEX. All rights reserved.</div>
+      <div class="social-row">
+        <a href="https://t.me/lidexofficials" target="_blank" rel="noopener noreferrer" aria-label="LIDEX on Telegram">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.9 4.2 18.6 20c-.25 1.12-.91 1.4-1.85.87l-5.1-3.76-2.46 2.37c-.27.27-.5.5-1.03.5l.37-5.2 9.46-8.55c.41-.37-.09-.57-.64-.2L5.66 13.4.62 11.83c-1.1-.34-1.12-1.1.23-1.63L20.56 2.6c.91-.34 1.71.22 1.34 1.6Z"/></svg>
+        </a>
+        <a href="https://x.com/lidexOfficial" target="_blank" rel="noopener noreferrer" aria-label="LIDEX on X">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.9 2H22l-6.78 7.75L23.2 22h-6.25l-4.9-7.45L5.52 22H2.4l7.25-8.29L1.8 2h6.4l4.43 6.78L18.9 2Zm-1.1 18h1.73L7.28 3.9H5.42L17.8 20Z"/></svg>
+        </a>
+        <a href="https://www.linkedin.com/company/lidexblockchain/" target="_blank" rel="noopener noreferrer" aria-label="LIDEX on LinkedIn">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.45 2H3.55C2.69 2 2 2.68 2 3.53v16.94c0 .85.69 1.53 1.55 1.53h16.9c.86 0 1.55-.68 1.55-1.53V3.53c0-.85-.69-1.53-1.55-1.53ZM8.06 18.74H5.12V9.25h2.94v9.49ZM6.59 7.95a1.7 1.7 0 1 1 0-3.4 1.7 1.7 0 0 1 0 3.4Zm12.15 10.79H15.8v-4.62c0-1.1-.02-2.51-1.53-2.51-1.53 0-1.76 1.2-1.76 2.43v4.7H9.58V9.25h2.82v1.3h.04c.39-.74 1.35-1.53 2.78-1.53 2.97 0 3.52 1.95 3.52 4.49v5.23Z"/></svg>
+        </a>
+        <a href="https://youtube.com/@lidexblockchain?si=IMOkbwd-5myFp99q" target="_blank" rel="noopener noreferrer" aria-label="LIDEX on YouTube">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M23 12s0-3.2-.4-4.7a2.5 2.5 0 0 0-1.8-1.8C19.3 5 12 5 12 5s-7.3 0-8.8.5A2.5 2.5 0 0 0 1.4 7.3C1 8.8 1 12 1 12s0 3.2.4 4.7a2.5 2.5 0 0 0 1.8 1.8C4.7 19 12 19 12 19s7.3 0 8.8-.5a2.5 2.5 0 0 0 1.8-1.8C23 15.2 23 12 23 12Zm-13 3.5v-7l6 3.5-6 3.5Z"/></svg>
+        </a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="assets/js/site.js"></script>
+<script>
+  // Show block time under the latest block cell
+  (async function () {
+    try {
+      const data = await window.LIDEX_LIVE.fetchLiveData();
+      const meta = document.getElementById('liveBlockMeta');
+      if (meta && !data.unavailable && data.blockTime) {
+        meta.textContent = 'block time ' + new Date(parseInt(data.blockTime, 16) * 1000).toLocaleTimeString();
+      }
+    } catch {}
+  })();
+</script>
+</body>
+</html>

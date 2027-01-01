@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Developers — LIDEX</title>
+<meta name="description" content="Build on LIDEX: EVM compatibility, Solidity smart contracts, deployment, wallet integration, code examples tested on Mainnet, and the RPC and WebSocket endpoints." />
+<link rel="icon" type="image/png" href="brand/lidex-logo.png" />
+<link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <img src="brand/lidex-logo.png" alt="LIDEX logo" />
+      <span class="brand-text"><strong>LIDEX</strong><small>Blockchain</small></span>
+    </a>
+    <button class="nav-toggle" aria-label="Toggle navigation"><span></span><span></span><span></span></button>
+    <nav class="nav" aria-label="Main navigation">
+      <a href="index.html">Home</a>
+      <a href="blockchain.html">Blockchain</a>
+      <a href="network.html">Network</a>
+      <a href="ldx.html">LDX</a>
+      <a href="ecosystem.html">Ecosystem</a>
+      <a href="developers.html">Developers</a>
+      <a href="documents.html">Documents</a>
+    </nav>
+  </div>
+</header>
+
+<section class="page-hero">
+  <div class="wrap">
+    <div class="eyebrow">Developers</div>
+    <h1>Build on LIDEX</h1>
+    <p class="lead">LIDEX is EVM compatible. Deploy Solidity contracts, connect wallets, and query the chain with standard JSON-RPC — the same tooling you already use, pointed at the LIDEX mainnet.</p>
+  </div>
+</section>
+
+<section class="section" style="padding-top:48px;">
+  <div class="wrap">
+    <div class="split">
+      <div class="split-text">
+        <div class="eyebrow">EVM compatibility</div>
+        <h2>The environment you already know</h2>
+        <p>LIDEX runs a standard EVM execution environment. Solidity contracts, standard tooling, and Ethereum-style accounts work against the live mainnet. Gas is paid in the native coin LDX.</p>
+        <ul class="check-list">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg><span><strong>Solidity</strong> — write and deploy standard Solidity contracts.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg><span><strong>Standard tooling</strong> — existing EVM development tools work against the network.</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg><span><strong>Native gas</strong> — execution is paid in the native coin LDX.</span></li>
+        </ul>
+        <div class="mt-3"><a class="btn" href="documents.html#developers">Read the developer documentation →</a></div>
+      </div>
+      <div class="split-art">
+        <img src="assets/img/developers-code.svg" alt="Code editor visual — Solidity development on LIDEX" />
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section alt">
+  <div class="wrap">
+    <div class="section-head center">
+      <div class="eyebrow">Wallet integration</div>
+      <h2>Add LIDEX Mainnet to any EVM wallet</h2>
+      <p>Use the network configuration below to add LIDEX Mainnet to a standard EVM wallet.</p>
+    </div>
+    <div class="split">
+      <div class="split-art">
+        <img src="assets/img/developers-wallet.svg" alt="Wallet configuration visual — adding LIDEX Mainnet" />
+      </div>
+      <div class="split-text">
+        <div class="eyebrow">Configuration</div>
+        <h3>Network details</h3>
+        <div class="code-block" style="margin-top:14px;">
+          <button class="copy-btn" data-copy="dev-config">Copy</button>
+          <pre id="dev-config"><span class="cmt">{</span>
+  <span class="key">"chainId"</span>: <span class="str">"72122"</span>,
+  <span class="key">"chainName"</span>: <span class="str">"LIDEX Mainnet"</span>,
+  <span class="key">"nativeCurrency"</span>: {
+    <span class="key">"name"</span>: <span class="str">"Lidex Coin"</span>,
+    <span class="key">"symbol"</span>: <span class="str">"LDX"</span>,
+    <span class="key">"decimals"</span>: <span class="str">18</span>
+  },
+  <span class="key">"rpcUrls"</span>: [<span class="str">"https://rpc.lidex.tech"</span>],
+  <span class="key">"blockExplorerUrls"</span>: [<span class="str">"https://explorer.lidex.tech"</span>]
+<span class="cmt">}</span></pre>
+        </div>
+        <p class="mt-2" style="font-size:13.5px;">A wallet that already knows the chain can switch directly with chain ID <strong>72122</strong> (hex <strong>0x119BA</strong>).</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section-head center">
+      <div class="eyebrow">Code examples</div>
+      <h2>Talk to the chain</h2>
+      <p>These examples are tested on LIDEX Mainnet. They read the live chain through the JSON-RPC endpoint.</p>
+    </div>
+    <div class="grid cols-2">
+      <div class="card">
+        <h3>Latest block (JSON-RPC)</h3>
+        <div class="code-block" style="margin-top:12px;">
+          <button class="copy-btn" data-copy="code-block">Copy</button>
+          <pre id="code-block"><span class="cmt"># Request the latest block number</span>
+<span class="key">curl</span> https://rpc.lidex.tech \
+  -H <span class="str">'Content-Type: application/json'</span> \
+  -d <span class="str">'{"jsonrpc":"2.0","id":1,
+    "method":"eth_blockNumber",
+    "params":[]}'</span></pre>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Chain ID (JSON-RPC)</h3>
+        <div class="code-block" style="margin-top:12px;">
+          <button class="copy-btn" data-copy="code-chain">Copy</button>
+          <pre id="code-chain"><span class="cmt"># Confirm the chain ID is 72122</span>
+<span class="key">curl</span> https://rpc.lidex.tech \
+  -H <span class="str">'Content-Type: application/json'</span> \
+  -d <span class="str">'{"jsonrpc":"2.0","id":1,
+    "method":"eth_chainId",
+    "params":[]}'</span>
+<span class="cmt"># Result: 0x119BA  (72122)</span></pre>
+        </div>
+      </div>
+    </div>
+    <div class="grid cols-2 mt-3">
+      <div class="card">
+        <h3>WebSocket subscription</h3>
+        <div class="code-block" style="margin-top:12px;">
+          <button class="copy-btn" data-copy="code-ws">Copy</button>
+          <pre id="code-ws"><span class="cmt"># Connect to the WebSocket endpoint</span>
+<span class="key">wss://ws.lidex.tech</span>
+
+<span class="cmt"># Subscribe to new blocks</span>
+{ <span class="key">"jsonrpc"</span>: <span class="str">"2.0"</span>,
+  <span class="key">"id"</span>: <span class="str">1</span>,
+  <span class="key">"method"</span>: <span class="str">"eth_subscribe"</span>,
+  <span class="key">"params"</span>: [<span class="str">"newHeads"</span>] }</pre>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Explorer</h3>
+        <p class="muted" style="margin-top:6px;">Inspect blocks, transactions, and addresses on the live block explorer.</p>
+        <div class="code-block" style="margin-top:12px;">
+          <button class="copy-btn" data-copy="code-exp">Copy</button>
+          <pre id="code-exp"><span class="cmt"># Block explorer</span>
+<span class="key">https://explorer.lidex.tech</span></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section alt">
+  <div class="wrap">
+    <div class="section-head center">
+      <div class="eyebrow">Documentation</div>
+      <h2>Everything you need, documented</h2>
+      <p>The full documentation is structured by category: getting started, network, developers, LDX, validators and delegators, ecosystem, security, and legal.</p>
+    </div>
+    <div class="grid cols-3">
+      <div class="card feature-card">
+        <div class="feature-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3V4Z"/><path d="M4 17a3 3 0 0 1 3-3h11"/></svg>
+        </div>
+        <h3>Getting started</h3>
+        <p>What LIDEX is, the mainnet overview, how to connect, and the network configuration.</p>
+      </div>
+      <div class="card feature-card">
+        <div class="feature-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
+        </div>
+        <h3>Network &amp; API</h3>
+        <p>Network specifications, the RPC reference, the WebSocket reference, and the explorer guide.</p>
+      </div>
+      <div class="card feature-card">
+        <div class="feature-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg>
+        </div>
+        <h3>Contracts &amp; troubleshooting</h3>
+        <p>EVM compatibility, Solidity development, deployment, verification, and a troubleshooting FAQ.</p>
+      </div>
+    </div>
+    <p class="center mt-3"><a class="btn" href="documents.html">Open the Documents →</a></p>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <img src="brand/lidex-logo.png" alt="LIDEX logo" />
+        <p>An independent, EVM-compatible Layer 1 blockchain with a live mainnet, native coin, and a full smart-contract environment.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Network</h4>
+        <a href="network.html">Network status</a>
+        <a href="network.html#config">Network configuration</a>
+        <a href="https://explorer.lidex.tech" target="_blank" rel="noopener noreferrer">Explorer</a>
+        <a href="ldx.html">LDX coin</a>
+      </div>
+      <div class="footer-col">
+        <h4>Build</h4>
+        <a href="developers.html">Developers</a>
+        <a href="documents.html">Documents</a>
+        <a href="blockchain.html">Blockchain</a>
+        <a href="ecosystem.html">Ecosystem</a>
+      </div>
+      <div class="footer-col">
+        <h4>Resources</h4>
+        <a href="https://rpc.lidex.tech" target="_blank" rel="noopener noreferrer">JSON-RPC</a>
+        <a href="https://ws.lidex.tech" target="_blank" rel="noopener noreferrer">WebSocket</a>
+        <a href="documents.html#security">Security &amp; transparency</a>
+        <a href="documents.html#legal">Legal &amp; policy</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <div class="footer-copy">© 2026 LIDEX. All rights reserved.</div>
+      <div class="social-row">
+        <a href="https://t.me/lidexofficials" target="_blank" rel="noopener noreferrer" aria-label="LIDEX on Telegram">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.9 4.2 18.6 20c-.25 1.12-.91 1.4-1.85.87l-5.1-3.76-2.46 2.37c-.27.27-.5.5-1.03.5l.37-5.2 9.46-8.55c.41-.37-.09-.57-.64-.2L5.66 13.4.62 11.83c-1.1-.34-1.12-1.1.23-1.63L20.56 2.6c.91-.34 1.71.22 1.34 1.6Z"/></svg>
+        </a>
+        <a href="https://x.com/lidexOfficial" target="_blank" rel="noopener noreferrer" aria-label="LIDEX on X">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.9 2H22l-6.78 7.75L23.2 22h-6.25l-4.9-7.45L5.52 22H2.4l7.25-8.29L1.8 2h6.4l4.43 6.78L18.9 2Zm-1.1 18h1.73L7.28 3.9H5.42L17.8 20Z"/></svg>
+        </a>
+        <a href="https://www.linkedin.com/company/lidexblockchain/" target="_blank" rel="noopener noreferrer" aria-label="LIDEX on LinkedIn">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.45 2H3.55C2.69 2 2 2.68 2 3.53v16.94c0 .85.69 1.53 1.55 1.53h16.9c.86 0 1.55-.68 1.55-1.53V3.53c0-.85-.69-1.53-1.55-1.53ZM8.06 18.74H5.12V9.25h2.94v9.49ZM6.59 7.95a1.7 1.7 0 1 1 0-3.4 1.7 1.7 0 0 1 0 3.4Zm12.15 10.79H15.8v-4.62c0-1.1-.02-2.51-1.53-2.51-1.53 0-1.76 1.2-1.76 2.43v4.7H9.58V9.25h2.82v1.3h.04c.39-.74 1.35-1.53 2.78-1.53 2.97 0 3.52 1.95 3.52 4.49v5.23Z"/></svg>
+        </a>
+        <a href="https://youtube.com/@lidexblockchain?si=IMOkbwd-5myFp99q" target="_blank" rel="noopener noreferrer" aria-label="LIDEX on YouTube">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M23 12s0-3.2-.4-4.7a2.5 2.5 0 0 0-1.8-1.8C19.3 5 12 5 12 5s-7.3 0-8.8.5A2.5 2.5 0 0 0 1.4 7.3C1 8.8 1 12 1 12s0 3.2.4 4.7a2.5 2.5 0 0 0 1.8 1.8C4.7 19 12 19 12 19s7.3 0 8.8-.5a2.5 2.5 0 0 0 1.8-1.8C23 15.2 23 12 23 12Zm-13 3.5v-7l6 3.5-6 3.5Z"/></svg>
+        </a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="assets/js/site.js"></script>
+</body>
+</html>
