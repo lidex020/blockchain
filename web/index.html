@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Lidex</title>
+<title>Lidex — Independent EVM-Compatible Layer 1 Blockchain</title>
 <meta name="description" content="Lidex is an independent, EVM-compatible blockchain with a live explorer, LDX network data, and tools to create tokens and NFTs." />
 <link rel="canonical" href="https://lidex.tech/" />
 <meta property="og:site_name" content="Lidex" />
@@ -379,6 +379,112 @@
     #explorerHeader { padding-inline: 12px; }
     #explorerHeader nav.tabs { margin-inline: -12px; padding-inline: 12px; }
   }
+  /* ===== landing page additions (spec content, existing theme) ===== */
+  .landing-menu-btn {
+    display: none; width: 42px; height: 42px; border-radius: 12px; flex-direction: column;
+    align-items: center; justify-content: center; gap: 5px; cursor: pointer;
+    background: transparent; border: 1px solid var(--line); flex-shrink: 0;
+  }
+  .landing-menu-btn span { display: block; width: 18px; height: 2px; background: var(--text); border-radius: 2px; transition: transform .2s ease, opacity .2s ease; }
+  .landing-menu-btn.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+  .landing-menu-btn.open span:nth-child(2) { opacity: 0; }
+  .landing-menu-btn.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+  .landing-mobile-menu {
+    position: absolute; top: 100%; left: 0; right: 0; z-index: 6;
+    background: rgba(5, 6, 10, .98); backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--line);
+    padding: 14px clamp(18px, 5vw, 80px) 20px;
+    display: flex; flex-direction: column; gap: 2px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, .5);
+  }
+  .landing-mobile-menu a { padding: 11px 6px; color: var(--text); font-weight: 550; border-bottom: 1px solid rgba(255, 255, 255, .07); }
+  .landing-mobile-menu a.landing-launch { border-bottom: 0; margin-top: 10px; justify-content: center; }
+  .landing-netstatus { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+  .ns-chip {
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--panel); font-size: 12.5px; color: var(--muted);
+  }
+  .ns-chip .ns-label { color: var(--dim); }
+  .ns-chip .ns-value { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ns-chip.live { border-color: rgba(72, 213, 151, .35); }
+  .ns-chip.live .ns-value { color: var(--good); }
+  .ns-chip.down { border-color: rgba(255, 107, 129, .4); }
+  .ns-chip.down .ns-value { color: var(--bad); }
+  .landing-section { padding: clamp(48px, 6vw, 90px) 0; border-bottom: 1px solid var(--line); }
+  .lp-section-head { max-width: 780px; margin-bottom: clamp(28px, 3.5vw, 48px); }
+  .lp-section-head h2 { font-size: clamp(26px, 3vw, 42px); line-height: 1.1; letter-spacing: -.03em; margin: 0 0 14px; }
+  .lp-section-head p { color: var(--muted); font-size: clamp(14.5px, 1vw, 16.5px); line-height: 1.65; margin: 0; max-width: 64ch; }
+  .lp-grid { display: grid; gap: 18px; }
+  .lp-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lp-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .lp-card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 22px; display: flex; flex-direction: column;
+    transition: transform .18s ease, border-color .18s ease;
+  }
+  .lp-card:hover { transform: translateY(-3px); border-color: rgba(129, 227, 168, .35); }
+  .lp-card .landing-icon { width: 48px; height: 48px; flex-basis: 48px; font-size: 22px; margin-bottom: 14px; }
+  .lp-card h3 { font-size: 16px; margin: 0 0 8px; }
+  .lp-card p { color: var(--muted); font-size: 13.5px; line-height: 1.6; margin: 0 0 14px; }
+  .lp-card .lp-link { color: var(--accent-2); font-weight: 600; font-size: 13px; margin-top: auto; display: inline-flex; align-items: center; gap: 6px; }
+  .lp-card .lp-link:hover { text-decoration: underline; }
+  .lp-features { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .lp-features li {
+    display: flex; align-items: center; gap: 12px; padding: 13px 18px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    font-size: 14px; color: var(--text);
+  }
+  .lp-features li::before { content: '\2713'; color: var(--good); font-weight: 700; }
+  .lp-coin-grid { display: grid; grid-template-columns: 1.2fr .8fr; gap: 32px; align-items: center; }
+  .lp-coin-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .lp-fact { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 15px 18px; }
+  .lp-fact .lp-fact-label { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .12em; }
+  .lp-fact .lp-fact-value { font-size: 17px; font-weight: 650; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .lp-live-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+  .lp-stat { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 17px; }
+  .lp-stat .lp-stat-label { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .12em; }
+  .lp-stat .lp-stat-value { font-size: clamp(16px, 1.4vw, 21px); font-weight: 650; margin-top: 8px; font-variant-numeric: tabular-nums; word-break: break-all; }
+  .lp-stat .lp-stat-value.live { color: var(--good); }
+  .lp-stat .lp-stat-value.down { color: var(--bad); font-size: 13px; }
+  .lp-live-note { color: var(--muted); font-size: 13px; margin: 16px 0 0; }
+  .lp-live-note a { color: var(--accent-2); font-weight: 600; }
+  .lp-join .lp-section-head { margin-inline: auto; text-align: center; }
+  .lp-join .lp-join-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+  .lp-footer-grid { display: grid; grid-template-columns: 1.5fr repeat(3, 1fr) 1.2fr; gap: 32px; }
+  .lp-footer-brand strong { display: block; font-size: 15px; letter-spacing: .1em; margin-bottom: 8px; }
+  .lp-footer-brand p { color: var(--muted); font-size: 13px; line-height: 1.6; margin: 0 0 16px; max-width: 30ch; }
+  .lp-footer-col h4 { color: var(--accent-2); font-size: 12px; text-transform: uppercase; letter-spacing: .12em; margin: 0 0 14px; }
+  .lp-footer-col a { display: block; color: var(--muted); font-size: 13.5px; padding: 5px 0; transition: color .16s ease; }
+  .lp-footer-col a:hover { color: var(--accent-2); }
+  .lp-footer-bottom {
+    display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
+    margin-top: 44px; padding-top: 24px; border-top: 1px solid var(--line);
+    color: var(--dim); font-size: 12.5px;
+  }
+  .lp-footer-bottom p { margin: 0; }
+  @media (max-width: 1100px) {
+    .lp-grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .lp-live-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .lp-footer-grid { grid-template-columns: 1fr 1fr 1fr; }
+    .lp-footer-brand { grid-column: 1 / -1; }
+  }
+  @media (max-width: 900px) {
+    .landing-menu-btn { display: flex; }
+    .landing-nav { display: none; }
+    header.site-header.landing-header { position: relative; }
+    .lp-coin-grid { grid-template-columns: 1fr; gap: 24px; }
+  }
+  @media (max-width: 760px) {
+    .lp-grid.cols-3, .lp-grid.cols-4 { grid-template-columns: 1fr; }
+    .lp-live-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .lp-footer-grid { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 540px) {
+    .lp-live-grid { grid-template-columns: 1fr; }
+    .lp-footer-grid { grid-template-columns: 1fr; }
+    .lp-coin-facts { grid-template-columns: 1fr; }
+    .lp-footer-bottom { flex-direction: column; align-items: flex-start; gap: 8px; }
+  }
 </style>
 </head>
 <body>
@@ -389,12 +495,23 @@
     <img class="brand-logo" src="lidex-logo.png" alt="" />
     <span class="brand-text"><strong>LIDEX</strong><small>Blockchain</small></span>
   </a>
-  <nav class="landing-nav" aria-label="Main navigation">
+  <nav class="landing-nav" id="landingNav" aria-label="Main navigation">
     <a href="#network">Network</a>
     <a href="#ecosystem">Ecosystem</a>
+    <a href="#developers">Developers</a>
+    <a href="#network">About LIDEX</a>
+    <a class="btn landing-launch" href="#/">Launch Explorer <span aria-hidden="true">↗</span></a>
   </nav>
-  <a class="btn ghost landing-launch" href="#/">Launch Explorer <span aria-hidden="true">↗</span></a>
+  <button class="landing-menu-btn" id="landingMenuBtn" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="landingMobileMenu"><span></span><span></span><span></span></button>
 </header>
+<div class="landing-mobile-menu" id="landingMobileMenu" hidden>
+  <a href="#network">Network</a>
+  <a href="#ecosystem">Ecosystem</a>
+  <a href="#developers">Developers</a>
+  <a href="#network">About LIDEX</a>
+  <a class="btn landing-launch" href="#/">Launch Explorer <span aria-hidden="true">↗</span></a>
+</div>
+
 
 <header class="site-header" id="explorerHeader" hidden>
   <a class="brand" href="#/">
@@ -423,66 +540,165 @@
     <div class="landing-art" aria-hidden="true"><div class="landing-orbit"></div><div class="landing-sphere"></div></div>
     <div class="landing-wrap landing-hero-inner">
       <div class="landing-copy">
-        <div class="landing-eyebrow">The next generation of blockchain</div>
-        <h1 class="landing-title">Everything<br>ends here.</h1>
-        <p class="landing-lede">One independent blockchain.<br>Limitless possibilities.</p>
+        <div class="landing-eyebrow">The universal interoperability infrastructure</div>
+        <h1 class="landing-title">Bringing Blockchain<br>Ecosystems Together.</h1>
+        <p class="landing-lede">LIDEX is an independent, EVM-compatible Layer 1 blockchain designed to provide an open foundation for decentralized applications, digital assets and connected blockchain ecosystems.</p>
+        <p class="landing-lede">Powered by its own mainnet and native LDX coin, LIDEX creates an environment for developers, businesses and users to explore and build on blockchain technology.</p>
         <div class="landing-actions">
           <a class="btn" href="#/blocks">Explore the Network <span aria-hidden="true">→</span></a>
+          <a class="btn ghost" href="#developers">Build on LIDEX <span aria-hidden="true">→</span></a>
         </div>
-        <div class="landing-live" id="landingLive">
-          <span class="live-dot" aria-hidden="true"></span>
-          <span id="landingNodeState">Connecting to node…</span>
-          <span aria-hidden="true">·</span>
-          <span>Chain <span id="landingChainId">—</span></span>
-          <span aria-hidden="true">·</span>
-          <span>Block <span id="landingHeight">—</span></span>
+        <div class="landing-netstatus">
+          <span class="ns-chip live" id="heroStatusChip"><span class="live-dot" aria-hidden="true"></span><span id="heroNetStatus">Mainnet Live</span></span>
+          <span class="ns-chip"><span class="ns-label">Network Type</span><span class="ns-value">Independent Layer 1</span></span>
+          <span class="ns-chip"><span class="ns-label">Chain ID</span><span class="ns-value" id="heroChainId">—</span></span>
+          <span class="ns-chip"><span class="ns-label">Native Coin</span><span class="ns-value" id="heroNativeCoin">LDX</span></span>
         </div>
       </div>
     </div>
   </section>
-  <section class="landing-features" aria-label="Network features">
-    <div class="landing-wrap landing-feature-grid">
-      <article class="landing-feature">
-        <div class="landing-icon" aria-hidden="true">ϟ</div>
-        <div><h3>EVM-compatible Layer 1</h3><p>An independent mainnet with<br>native coin and validator set.</p></div>
-      </article>
-      <article class="landing-feature">
-        <div class="landing-icon" aria-hidden="true">&lt;/&gt;</div>
-        <div><h3>Built for builders</h3><p>EVM-compatible, developer friendly,<br>with powerful tools.</p></div>
-      </article>
-      <article class="landing-feature">
-        <div class="landing-icon" aria-hidden="true">▱</div>
-        <div><h3>Digital assets for everyone</h3><p>Create tokens, NFTs and more —<br>without the complexity.</p></div>
-      </article>
+
+  <section class="landing-section" id="network-details">
+    <div class="landing-wrap">
+      <div class="lp-section-head">
+        <div class="landing-eyebrow">The Lidex Network</div>
+        <h2>An Independent Blockchain. Built for an Open Ecosystem.</h2>
+        <p>LIDEX operates its own Layer 1 blockchain, with an independent network, validator infrastructure and native digital currency. Its EVM-compatible architecture provides developers with familiar tools and an accessible environment for deploying decentralized applications and blockchain-based solutions.</p>
+      </div>
+      <div class="lp-grid cols-3">
+        <article class="lp-card">
+          <div class="landing-icon" aria-hidden="true">⬡</div>
+          <h3>Independent Layer 1</h3>
+          <p>An independently operated blockchain with its own mainnet, consensus infrastructure and native coin.</p>
+        </article>
+        <article class="lp-card">
+          <div class="landing-icon" aria-hidden="true">&lt;/&gt;</div>
+          <h3>EVM-Compatible Technology</h3>
+          <p>A familiar development environment that supports Ethereum-compatible applications, smart contracts and developer tools.</p>
+        </article>
+        <article class="lp-card">
+          <div class="landing-icon" aria-hidden="true">◈</div>
+          <h3>Native Digital Economy</h3>
+          <p>Powered by Lidex Coin (LDX), the native currency used within the LIDEX network.</p>
+        </article>
+      </div>
     </div>
   </section>
-  <section class="landing-ecosystem" id="ecosystem">
-    <div class="landing-wrap landing-ecosystem-grid">
-      <div class="landing-intro">
-        <div class="landing-eyebrow">The ecosystem</div>
-        <h2>One network. Endless possibilities.</h2>
-        <p>Lidex gives you the tools to build, create and grow in a decentralized world.</p>
+
+  <section class="landing-section" id="ecosystem">
+    <div class="landing-wrap">
+      <div class="lp-section-head">
+        <div class="landing-eyebrow">The Ecosystem</div>
+        <h2>One Network. Multiple Possibilities.</h2>
+        <p>LIDEX provides the foundation for an expanding ecosystem of blockchain applications, digital assets and decentralized services.</p>
       </div>
-      <article class="card landing-card">
-        <div class="landing-icon" aria-hidden="true">◇</div>
-        <h3>Explore the blockchain</h3>
-        <p>View blocks, transactions and network activity in real time.</p>
-        <a href="#/">Open Explorer <span aria-hidden="true">→</span></a>
-      </article>
-      <article class="card landing-card">
-        <div class="landing-icon" aria-hidden="true">▤</div>
-        <h3>Create tokens &amp; NFTs</h3>
-        <p>Launch your own digital assets with simple, secure tools.</p>
-        <a href="#/create">Get Started <span aria-hidden="true">→</span></a>
-      </article>
-      <article class="card landing-card" id="developers">
-        <div class="landing-icon" aria-hidden="true">⊞</div>
-        <h3>Build decentralized apps</h3>
-        <p>Connect with the live RPC endpoint and build on EVM-compatible infrastructure.</p>
-      </article>
+      <div class="lp-grid cols-4">
+        <article class="lp-card">
+          <div class="landing-icon" aria-hidden="true">⬡</div>
+          <h3>Explore the Network</h3>
+          <p>Discover network activity, blocks, transactions, validators and other on-chain information.</p>
+          <a class="lp-link" href="#/">Explore Network <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="lp-card">
+          <div class="landing-icon" aria-hidden="true">⊞</div>
+          <h3>Build Decentralized Applications</h3>
+          <p>Develop and deploy EVM-compatible smart contracts and decentralized applications on LIDEX.</p>
+          <a class="lp-link" href="#developers">Developer Resources <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="lp-card">
+          <div class="landing-icon" aria-hidden="true">▤</div>
+          <h3>Create Digital Assets</h3>
+          <p>Build blockchain-based assets, including tokens and NFTs, using supported smart contract standards.</p>
+          <a class="lp-link" href="#/create">Explore the Ecosystem <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="lp-card">
+          <div class="landing-icon" aria-hidden="true">⧇</div>
+          <h3>Connect to LIDEX</h3>
+          <p>Configure your wallet or application to interact with the LIDEX mainnet.</p>
+          <a class="lp-link" href="#network-details">Network Configuration <span aria-hidden="true">→</span></a>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="landing-section" id="developers">
+    <div class="landing-wrap">
+      <div class="lp-section-head">
+        <div class="landing-eyebrow">Built for Developers</div>
+        <h2>Familiar Tools. Independent Infrastructure.</h2>
+        <p>LIDEX combines an independent Layer 1 network with EVM compatibility, providing developers with a familiar foundation for blockchain development.</p>
+      </div>
+      <ul class="lp-features">
+        <li>EVM-compatible smart contracts</li>
+        <li>Ethereum-compatible development tools</li>
+        <li>Dedicated mainnet infrastructure</li>
+        <li>Public RPC endpoint</li>
+        <li>WebSocket connectivity</li>
+        <li>On-chain transaction exploration</li>
+      </ul>
+      <div class="landing-actions" style="margin-top:26px">
+        <a class="btn" href="#/">Start Building <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="landing-section" id="ldx">
+    <div class="landing-wrap">
+      <div class="lp-section-head">
+        <div class="landing-eyebrow">LIDEX Native Coin</div>
+        <h2>Meet LDX — The Native Coin of LIDEX.</h2>
+        <p>LDX powers the LIDEX blockchain economy and serves as the network's native digital currency. It is integrated into the network's transaction and blockchain operations.</p>
+      </div>
+      <div class="lp-coin-grid">
+        <div class="lp-coin-facts">
+          <div class="lp-fact"><div class="lp-fact-label">Native Coin</div><div class="lp-fact-value">Lidex Coin (LDX)</div></div>
+          <div class="lp-fact"><div class="lp-fact-label">Maximum Supply</div><div class="lp-fact-value">100,000,000 LDX</div></div>
+          <div class="lp-fact"><div class="lp-fact-label">Decimals</div><div class="lp-fact-value">18</div></div>
+          <div class="lp-fact"><div class="lp-fact-label">Network</div><div class="lp-fact-value">LIDEX Mainnet</div></div>
+        </div>
+        <div class="lp-join-actions" style="justify-content:flex-start">
+          <a class="btn" href="#/supply">Explore LDX <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="landing-section" id="transparency">
+    <div class="landing-wrap">
+      <div class="lp-section-head">
+        <div class="landing-eyebrow">Network Transparency</div>
+        <h2>The Network, In Real Time.</h2>
+        <p>Explore the activity and infrastructure powering the LIDEX blockchain. All figures below are retrieved dynamically from the live mainnet.</p>
+      </div>
+      <div class="lp-live-grid">
+        <div class="lp-stat"><div class="lp-stat-label">Current Block Height</div><div class="lp-stat-value" id="lpBlockHeight">—</div></div>
+        <div class="lp-stat"><div class="lp-stat-label">Active Validators</div><div class="lp-stat-value" id="lpValidators">—</div></div>
+        <div class="lp-stat"><div class="lp-stat-label">Total LDX Issued</div><div class="lp-stat-value" id="lpTotalIssued">—</div></div>
+        <div class="lp-stat"><div class="lp-stat-label">Latest Transactions</div><div class="lp-stat-value" id="lpLatestTx">—</div></div>
+        <div class="lp-stat"><div class="lp-stat-label">Network Status</div><div class="lp-stat-value" id="lpNetStatus">—</div></div>
+      </div>
+      <p class="lp-live-note" id="lpLiveNote" hidden>Live data temporarily unavailable — <a href="https://explorer.lidex.tech" target="_blank" rel="noopener noreferrer">View on LIDEX Explorer</a></p>
+      <div class="landing-actions" style="margin-top:26px">
+        <a class="btn" href="#/">Open LIDEX Explorer <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="landing-section lp-join" id="join">
+    <div class="landing-wrap">
+      <div class="lp-section-head">
+        <div class="landing-eyebrow">Join the Ecosystem</div>
+        <h2>Be Part of the LIDEX Ecosystem.</h2>
+        <p>Whether you are a developer, business, validator or blockchain enthusiast, LIDEX provides an open environment to explore blockchain technology and participate in its growing ecosystem. Discover the network. Build applications. Create digital assets. Contribute to the ecosystem.</p>
+      </div>
+      <div class="lp-join-actions">
+        <a class="btn" href="#/">Explore LIDEX <span aria-hidden="true">→</span></a>
+        <a class="btn ghost" href="#developers">Start Building <span aria-hidden="true">→</span></a>
+      </div>
     </div>
   </section>
 </main>
+
 
 <main id="explorerPage" hidden>
   <section class="scan-search" aria-label="Explorer search">
@@ -498,25 +714,65 @@
 
 
 <footer class="site-footer landing-footer" id="landingFooter">
-  <div class="landing-wrap landing-footer">
-    <p><a href="https://lidex.tech/">Lidex</a> · Independent. Open. Built to last.</p>
-    <p><span id="landingFooterStatus">Node connection is checked live.</span> <a id="landingOpenExplorer" href="https://lidex.tech/" hidden>Visit Lidex</a> <button class="btn ghost" id="retryNode" type="button" hidden>Retry connection</button></p>
-    <nav class="social-links" aria-label="Social media">
-      <a href="https://x.com/lidexOfficial" target="_blank" rel="noopener noreferrer" aria-label="Lidex on X">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18.9 2H22l-6.78 7.75L23.2 22h-6.25l-4.9-7.45L5.52 22H2.4l7.25-8.29L1.8 2h6.4l4.43 6.78L18.9 2Zm-1.1 18h1.73L7.28 3.9H5.42L17.8 20Z"/></svg>
-      </a>
-      <a href="https://t.me/lidexofficials" target="_blank" rel="noopener noreferrer" aria-label="Lidex on Telegram">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21.9 4.2 18.6 20c-.25 1.12-.91 1.4-1.85.87l-5.1-3.76-2.46 2.37c-.27.27-.5.5-1.03.5l.37-5.2 9.46-8.55c.41-.37-.09-.57-.64-.2L5.66 13.4.62 11.83c-1.1-.34-1.12-1.1.23-1.63L20.56 2.6c.91-.34 1.71.22 1.34 1.6Z"/></svg>
-      </a>
-      <a href="https://www.linkedin.com/company/lidexblockchain/" target="_blank" rel="noopener noreferrer" aria-label="Lidex on LinkedIn">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.45 2H3.55C2.69 2 2 2.68 2 3.53v16.94c0 .85.69 1.53 1.55 1.53h16.9c.86 0 1.55-.68 1.55-1.53V3.53c0-.85-.69-1.53-1.55-1.53ZM8.06 18.74H5.12V9.25h2.94v9.49ZM6.59 7.95a1.7 1.7 0 1 1 0-3.4 1.7 1.7 0 0 1 0 3.4Zm12.15 10.79H15.8v-4.62c0-1.1-.02-2.51-1.53-2.51-1.53 0-1.76 1.2-1.76 2.43v4.7H9.58V9.25h2.82v1.3h.04c.39-.74 1.35-1.53 2.78-1.53 2.97 0 3.52 1.95 3.52 4.49v5.23Z"/></svg>
-      </a>
-      <a href="https://youtube.com/@lidexblockchain?si=IMOkbwd-5myFp99q" target="_blank" rel="noopener noreferrer" aria-label="Lidex on YouTube">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M23.5 6.2a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.51A3.02 3.02 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3.02 3.02 0 0 0 2.12 2.14c1.88.51 9.38.51 9.38.51s7.5 0 9.38-.51a3.02 3.02 0 0 0 2.12-2.14A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8ZM9.55 15.58V8.42L15.82 12l-6.27 3.58Z"/></svg>
-      </a>
-    </nav>
+  <div class="landing-wrap">
+    <div class="lp-footer-grid">
+      <div class="lp-footer-brand">
+        <strong>LIDEX BLOCKCHAIN</strong>
+        <p>The Universal Interoperability Infrastructure. An independent Layer 1 blockchain built for an open and connected digital ecosystem.</p>
+        <nav class="social-links" aria-label="Social media">
+          <a href="https://x.com/lidexOfficial" target="_blank" rel="noopener noreferrer" aria-label="Lidex on X">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18.9 2H22l-6.78 7.75L23.2 22h-6.25l-4.9-7.45L5.52 22H2.4l7.25-8.29L1.8 2h6.4l4.43 6.78L18.9 2Zm-1.1 18h1.73L7.28 3.9H5.42L17.8 20Z"/></svg>
+          </a>
+          <a href="https://t.me/lidexofficials" target="_blank" rel="noopener noreferrer" aria-label="Lidex on Telegram">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21.9 4.2 18.6 20c-.25 1.12-.91 1.4-1.85.87l-5.1-3.76-2.46 2.37c-.27.27-.5.5-1.03.5l.37-5.2 9.46-8.55c.41-.37-.09-.57-.64-.2L5.66 13.4.62 11.83c-1.1-.34-1.12-1.1.23-1.63L20.56 2.6c.91-.34 1.71.22 1.34 1.6Z"/></svg>
+          </a>
+          <a href="https://www.linkedin.com/company/lidexblockchain/" target="_blank" rel="noopener noreferrer" aria-label="Lidex on LinkedIn">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.45 2H3.55C2.69 2 2 2.68 2 3.53v16.94c0 .85.69 1.53 1.55 1.53h16.9c.86 0 1.55-.68 1.55-1.53V3.53c0-.85-.69-1.53-1.55-1.53ZM8.06 18.74H5.12V9.25h2.94v9.49ZM6.59 7.95a1.7 1.7 0 1 1 0-3.4 1.7 1.7 0 0 1 0 3.4Zm12.15 10.79H15.8v-4.62c0-1.1-.02-2.51-1.53-2.51-1.53 0-1.76 1.2-1.76 2.43v4.7H9.58V9.25h2.82v1.3h.04c.39-.74 1.35-1.53 2.78-1.53 2.97 0 3.52 1.95 3.52 4.49v5.23Z"/></svg>
+          </a>
+          <a href="https://youtube.com/@lidexblockchain?si=IMOkbwd-5myFp99q" target="_blank" rel="noopener noreferrer" aria-label="Lidex on YouTube">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M23.5 6.2a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.51A3.02 3.02 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3.02 3.02 0 0 0 2.12 2.14c1.88.51 9.38.51 9.38.51s7.5 0 9.38-.51a3.02 3.02 0 0 0 2.12-2.14A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8ZM9.55 15.58V8.42L15.82 12l-6.27 3.58Z"/></svg>
+          </a>
+        </nav>
+      </div>
+      <div class="lp-footer-col">
+        <h4>Network</h4>
+        <a href="#/">Mainnet</a>
+        <a href="#network-details">Network Information</a>
+        <a href="#/validators">Validators</a>
+        <a href="https://explorer.lidex.tech" target="_blank" rel="noopener noreferrer">LIDEX Explorer</a>
+      </div>
+      <div class="lp-footer-col">
+        <h4>Ecosystem</h4>
+        <a href="#ecosystem">Decentralized Applications</a>
+        <a href="#/create">Digital Assets</a>
+        <a href="#ldx">LDX Native Coin</a>
+        <a href="#join">Ecosystem Development</a>
+      </div>
+      <div class="lp-footer-col">
+        <h4>Developers</h4>
+        <a href="https://lidex.tech/" target="_blank" rel="noopener noreferrer">Documentation</a>
+        <a href="#network-details">RPC Configuration</a>
+        <a href="#network-details">WebSocket</a>
+        <a href="#developers">Developer Resources</a>
+      </div>
+      <div class="lp-footer-col">
+        <h4>Official Resources</h4>
+        <a href="https://lidex.tech/" target="_blank" rel="noopener noreferrer">Website</a>
+        <a href="https://explorer.lidex.tech" target="_blank" rel="noopener noreferrer">Explorer</a>
+        <a href="https://rpc.lidex.tech" target="_blank" rel="noopener noreferrer">RPC</a>
+        <a href="wss://ws.lidex.tech" target="_blank" rel="noopener noreferrer">WebSocket</a>
+      </div>
+    </div>
+    <div class="lp-footer-bottom">
+      <p id="landingFooterStatus">Node connection is checked live.</p>
+      <a id="landingOpenExplorer" href="https://lidex.tech/" hidden>Visit Lidex</a>
+      <button class="btn ghost" id="retryNode" type="button" hidden>Retry connection</button>
+      <p>LIDEX — Independent. Open. Interoperable.</p>
+      <p>© 2027 LIDEX Blockchain Technology. All rights reserved.</p>
+    </div>
   </div>
 </footer>
+
 
 <footer class="site-footer" id="explorerFooter" hidden>
   <p id="footerNote">Lidex is a proposed network. Everything on this screen is read from, or written through, the node serving this page. Nothing here is a financial offer, and LDX has no guaranteed value.</p>
@@ -617,6 +873,11 @@ async function route() {
   const explorerPage = document.getElementById('explorerPage');
   const explorerFooter = document.getElementById('explorerFooter');
   const landingMode = !location.hash.startsWith('#/');
+  if (!landingMode && landingMobileMenu) {
+    landingMobileMenu.hidden = true;
+    landingMenuBtn.classList.remove('open');
+    landingMenuBtn.setAttribute('aria-expanded', 'false');
+  }
   document.getElementById('landingHeader').hidden = !landingMode;
   document.getElementById('landingPage').hidden = !landingMode;
   document.getElementById('landingFooter').hidden = !landingMode;
@@ -705,15 +966,16 @@ async function boot() {
     if (BigInt(status.chainId) !== BigInt(App.net.chainId)) {
       throw new Error(`Node status chain ID ${status.chainId} does not match explorer network chain ID ${App.net.chainId}.`);
     }
-    document.getElementById('landingLive').classList.remove('down');
-    document.getElementById('netStatus').classList.remove('down');
-    document.getElementById('landingNodeState').textContent = 'Connected to live node';
-    document.getElementById('landingChainId').textContent = App.net.chainId;
-    document.getElementById('landingHeight').textContent = fmtNum(status.height);
+    document.getElementById('heroStatusChip').classList.remove('down');
+    document.getElementById('heroNetStatus').textContent = 'Mainnet Live';
+    document.getElementById('heroChainId').textContent = App.net.chainId;
+    document.getElementById('heroNativeCoin').textContent = App.net.currency?.symbol || 'LDX';
     document.getElementById('landingFooterStatus').textContent =
       `${fmtNum(status.validators)} validators · ${fmtLdx(supply.totalIssued, 0)} LDX issued`;
+    document.getElementById('netStatus').classList.remove('down');
     document.getElementById('netStatus').classList.add('live');
     document.getElementById('netStatus').textContent = `chain ${App.net.chainId} · live`;
+    await loadLandingStats();
     document.getElementById('connectBtn').onclick = connectWallet;
     retryButton.hidden = true;
     retryButton.disabled = false;
@@ -738,14 +1000,15 @@ async function boot() {
   } catch (err) {
     console.error('Lidex node connection failed:', err);
     App.net = { chainId: '—', rpcUrl: '', contracts: {}, currency: { ticker: 'LDX' } };
-    document.getElementById('landingLive').classList.add('down');
+    document.getElementById('heroStatusChip').classList.add('down');
+    document.getElementById('heroNetStatus').textContent = 'Live data temporarily unavailable';
     const openedFromFile = location.protocol === 'file:';
-    document.getElementById('landingNodeState').textContent = openedFromFile
-      ? 'Open this explorer through the running devnet'
-      : 'Node connection unavailable';
     document.getElementById('landingFooterStatus').textContent = openedFromFile
       ? 'An HTML file opened from disk cannot load the node configuration. Start the devnet, then open the explorer URL it prints.'
       : `Node connection failed: ${err.message}`;
+    document.getElementById('lpNetStatus').textContent = 'Live data temporarily unavailable';
+    document.getElementById('lpNetStatus').classList.remove('live');
+    document.getElementById('lpLiveNote').hidden = false;
     document.getElementById('landingOpenExplorer').hidden = !openedFromFile;
     document.getElementById('netStatus').classList.add('down');
     document.getElementById('netStatus').textContent = 'no node';
@@ -1510,6 +1773,53 @@ function decodeSystem(data) {
 
 function wireCopyables(root) {
   root.querySelectorAll('[data-copy]').forEach((n) => (n.onclick = () => copy(n.dataset.copy)));
+}
+
+async function loadLandingStats() {
+  const setText = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+  };
+  try {
+    const [blockNumber, status, supply] = await Promise.all([
+      rpc('eth_blockNumber'), rpc('fs_status'), rpc('fs_supply'),
+    ]);
+    const block = await rpc('eth_getBlockByNumber', [blockNumber, false]);
+    const txs = Array.isArray(block?.transactions) ? block.transactions : [];
+    setText('lpBlockHeight', fmtNum(BigInt(blockNumber)));
+    setText('lpValidators', fmtNum(status.validators));
+    setText('lpTotalIssued', `${fmtLdx(supply.totalIssued, 0)} LDX`);
+    setText('lpLatestTx', txs.length ? `${txs.length} txs · ${short(txs[0], 6)}` : 'No transactions in latest block');
+    setText('lpNetStatus', 'Mainnet Live');
+    document.getElementById('lpNetStatus').classList.add('live');
+    document.getElementById('lpLiveNote').hidden = true;
+  } catch (err) {
+    setText('lpBlockHeight', '—');
+    setText('lpValidators', '—');
+    setText('lpTotalIssued', '—');
+    setText('lpLatestTx', '—');
+    setText('lpNetStatus', 'Live data temporarily unavailable');
+    document.getElementById('lpNetStatus').classList.remove('live');
+    document.getElementById('lpLiveNote').hidden = false;
+  }
+}
+
+/* ----------------------- landing mobile menu ----------------------- */
+const landingMenuBtn = document.getElementById('landingMenuBtn');
+const landingMobileMenu = document.getElementById('landingMobileMenu');
+if (landingMenuBtn && landingMobileMenu) {
+  const closeLandingMenu = () => {
+    landingMobileMenu.hidden = true;
+    landingMenuBtn.setAttribute('aria-expanded', 'false');
+    landingMenuBtn.classList.remove('open');
+  };
+  landingMenuBtn.onclick = () => {
+    const willOpen = landingMobileMenu.hidden;
+    landingMobileMenu.hidden = !willOpen;
+    landingMenuBtn.setAttribute('aria-expanded', String(willOpen));
+    landingMenuBtn.classList.toggle('open', willOpen);
+  };
+  landingMobileMenu.querySelectorAll('a').forEach((a) => a.addEventListener('click', closeLandingMenu));
 }
 
 document.getElementById('retryNode').onclick = boot;
