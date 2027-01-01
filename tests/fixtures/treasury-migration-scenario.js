@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 
 const migrationPath = require.resolve('../../src/treasury-migration');
 const migration = require(migrationPath);
-assert.equal(migration.TREASURY_MIGRATION.activationHeight, null);
+assert.notEqual(migration.TREASURY_MIGRATION.activationHeight, null, 'activation build: production policy is active');
 require.cache[migrationPath].exports = {
   ...migration,
   TREASURY_MIGRATION: Object.freeze({ ...migration.TREASURY_MIGRATION, activationHeight: 5 }),
@@ -17,7 +17,7 @@ require.cache[migrationPath].exports = {
 
 const routingPath = require.resolve('../../src/treasury-routing');
 const routing = require(routingPath);
-assert.equal(routing.TREASURY_ROUTING.activationHeight, null);
+assert.notEqual(routing.TREASURY_ROUTING.activationHeight, null, 'activation build: production policy is active');
 require.cache[routingPath].exports = {
   ...routing,
   TREASURY_ROUTING: Object.freeze({ ...routing.TREASURY_ROUTING, activationHeight: 5 }),
@@ -48,6 +48,7 @@ async function main() {
 
   const deadAt = {};
   const realAt = {};
+  const guardAt = {};
   let migrationEvents = 0;
 
   for (let height = 1; height <= ACTIVATION + 2; height++) {
@@ -61,6 +62,7 @@ async function main() {
     await exec.applyDeltas(plan.deltas);
     deadAt[height] = await exec.balance(foundationDead);
     realAt[height] = await exec.balance(foundationReal);
+    guardAt[height] = ledger.state.migrationExecuted.foundation;
     migrationEvents += plan.events.filter((e) => e.type === 'dead-wallet-migration').length;
   }
 
@@ -70,7 +72,7 @@ async function main() {
   // Cliff passed at 3: vesting releases to the dead wallet (routing inactive).
   assert.equal(deadAt[3], 3000000n * unit);
   assert.equal(deadAt[4], 4000000n * unit);
-  assert.equal(ledger.state.migrationExecuted.foundation, undefined, 'guard set before activation');
+  assert.equal(guardAt[4], undefined, 'guard set before activation');
 
   // Activation block (5): migration sweeps the pre-existing dead balance (4M)
   // to the real wallet; routing is active so this block's vesting release (1M)

@@ -4,19 +4,21 @@
  * balances from the dead (key-less) recipient addresses to the verified real
  * treasury wallets.
  *
- * ---- STATUS: DELIBERATELY INACTIVE. DO NOT ACTIVATE ----
+ * ---- STATUS: ACTIVATION BUILD (coordinated rollout required) ----
  *
- * `activationHeight` is null. This policy is compiled into the software but
- * does NOTHING until a coordinated, pre-announced network upgrade sets an
- * activation height AND every validator deploys the matching build.
+ * `activationHeight` is set (651765) and this policy ACTIVATES at that
+ * pre-announced, coordinated height. It does NOTHING before the activation
+ * block. This must ship as a coordinated validator rollout: every validator
+ * must deploy the matching build before the activation block, and migration
+ * + routing MUST activate at the SAME height (no residue).
  *
  * Activating this alone, uncoordinated, or retrospectively can SPLIT OR HALT
  * consensus: a node still running the old code rejects the activated journal
  * (see tests/fixtures/treasury-disabled-replay-check.js). This is the same
- * class of change as TREASURY_ROUTING and must go through the same process:
- * independent code/security review, verified wallet control, a written
- * validator rollout/rollback plan, and explicit approval of the exact
- * addresses, activation height and build.
+ * class of change as TREASURY_ROUTING. Rollout and rollback are governed by
+ * docs/TREASURY-MIGRATION-ACTIVATION-RUNBOOK.md — there is NO simple
+ * downgrade once the sweep fires; a coordinated fork-revert build is
+ * required.
  *
  * Design (see docs/FOUNDATION-MIGRATION-DESIGN.md for the full rationale):
  *   - At exactly `activationHeight`, for each allocation with a stranded
@@ -32,7 +34,9 @@
 
 const TREASURY_MIGRATION = Object.freeze({
   chainId: 72122,
-  activationHeight: null, // set ONLY via a coordinated upgrade
+  // ACTIVATION BUILD — coordinated rollout height. 24h lead from height
+  // 594165 at ~1.5s/block. Adjust before deploy if a different window is chosen.
+  activationHeight: 651765,
   // Dead (key-less) recipient -> verified real treasury wallet.
   // Addresses MUST be independently verified before deployment.
   sweeps: Object.freeze({

@@ -1,12 +1,17 @@
 'use strict';
 
-// Consensus change proposal, deliberately INACTIVE. Never select an activation
-// height without an independently reviewed, coordinated network upgrade.
+// Consensus change proposal, ACTIVATION BUILD. Activates at a pre-announced,
+// coordinated network height; does NOTHING before it. Never change the
+// activation height without an independently reviewed, coordinated validator
+// rollout (see docs/TREASURY-MIGRATION-ACTIVATION-RUNBOOK.md).
 // This policy is compiled into the software, not supplied by operator config.
 const TREASURY_ROUTING = Object.freeze({
   chainId: 72122,
-  activationHeight: null,
-  // Proposed foundation-only cliff; inactive until a coordinated upgrade.
+  // ACTIVATION BUILD — same coordinated rollout height as the migration, so
+  // the activation block's vesting release is redirected to the real wallet
+  // and no residue strands after the sweep.
+  activationHeight: 651765,
+  // Foundation-only cliff override; applies once routing is active (post-activation).
   foundationCliffBlocks: 250000,
   recipients: Object.freeze({
     developers: '0x9cE9d7a6Db19D6359Ddd426B99b31fB4e9f3bA47',
