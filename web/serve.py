@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""HTTP server that sends no-cache headers so browsers always fetch fresh files."""
+"""HTTP server with no-cache headers for LIDEX website preview."""
 import http.server
 import socketserver
 import os
