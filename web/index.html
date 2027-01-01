@@ -558,7 +558,7 @@
     <div class="landing-wrap landing-feature-grid">
       <article class="landing-feature">
         <div class="landing-icon" aria-hidden="true">ϟ</div>
-        <div><h3>Fast by design</h3><p>High throughput, fast finality<br>and low transaction fees.</p></div>
+        <div><h3>EVM-compatible Layer 1</h3><p>An independent mainnet with<br>native coin and validator set.</p></div>
       </article>
       <article class="landing-feature">
         <div class="landing-icon" aria-hidden="true">&lt;/&gt;</div>
@@ -1265,14 +1265,14 @@ async function viewSupply(view) {
   </div>
 
   <div class="grid cols-3" style="margin-top:16px">
-    ${card('Validator rewards paid', fmtLdx(supply.totals.validatorRewards ?? 0, 4), 'from the block subsidy and fee share')}
-    ${card('Community rewards paid', fmtLdx(supply.totals.communityRewards ?? 0, 4), `${fmtNum(supply.communityRound?.claims ?? 0)} claims this round`)}
+    ${card('Validator subsidy issued', fmtLdx(supply.totals.validatorRewards ?? 0, 4), 'from the block subsidy and fee share')}
+    ${card('Community pool distributed', fmtLdx(supply.totals.communityRewards ?? 0, 4), `${fmtNum(supply.communityRound?.claims ?? 0)} claims this round`)}
     ${card('Fee revenue to date', fmtLdx(supply.totals.feeRevenue ?? 0, 8), `${fmtLdx(supply.totals.feesBurned ?? 0, 8)} of it burned`)}
   </div>
 
   <div class="grid cols-2" style="margin-top:16px">
     <div class="card"><h3>Module balances</h3><dl class="kvs">
-      <dt>Validator reward pool</dt><dd class="num">${fmtLdx(rewards.validatorPool, 4)}</dd>
+      <dt>Validator subsidy pool</dt><dd class="num">${fmtLdx(rewards.validatorPool, 4)}</dd>
       <dt>Community pool</dt><dd class="num">${fmtLdx(rewards.communityPool, 4)}</dd>
       <dt>Vesting module</dt><dd class="num">${fmtLdx(rewards.vesting, 4)}</dd>
       <dt>Fee collector</dt><dd class="num">${fmtLdx(rewards.feeCollector, 8)}</dd>
@@ -1294,7 +1294,7 @@ async function viewValidators(view) {
   const total = vals.reduce((a, v) => a + BigInt(v.totalStake), 0n);
   view.innerHTML = `
   <div class="eyebrow">Security</div><h1>Validators and delegation</h1>
-  <p class="lede">The set that signs blocks. Power is staked LDX; a commit needs more than two thirds of it. Rewards are distributed by stake weight at every boundary, minus the validator's commission.</p>
+  <p class="lede">The set that signs blocks. Power is staked LDX; a commit needs more than two thirds of it. Block subsidy and fee share are distributed by stake weight at every boundary, minus the validator's commission.</p>
   <div class="card"><table><thead><tr><th>Moniker</th><th>Operator</th><th>Status</th><th>Power</th><th>Commission</th><th>Delegators</th><th>Missed</th></tr></thead><tbody>
   ${vals.map((v) => `<tr>
     <td><strong>${esc(v.moniker)}</strong></td>

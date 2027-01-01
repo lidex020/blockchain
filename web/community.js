@@ -7,7 +7,7 @@
     ['programs', 'Apply'],
     ['announcements', 'Announcements'],
     ['discussions', 'Discussions'],
-    ['governance', 'Governance'],
+    ['governance', 'Proposals'],
     ['ambassadors', 'Ambassadors'],
     ['developers', 'Developers'],
     ['validators', 'Validators'],
@@ -114,7 +114,7 @@
       ${sectionHeading('Find your place', 'Browse community information and choose how you want to get involved.')}
       <div class="community-grid">${card('✦', 'Announcements', 'Official Lidex updates and notices. No announcements are published on this page yet.', '#/community/announcements', 'View announcements')}
         ${card('◎', 'Discussions', 'Join open conversations through Lidex’s public community channels.', '#/community/discussions', 'Explore discussions')}
-        ${card('◇', 'Governance', 'Learn how proposals can be discussed. This page does not conduct votes.', '#/community/governance', 'Read about governance')}
+        ${card('◇', 'Proposals', 'Learn how proposals can be discussed. This page does not conduct votes.', '#/community/governance', 'Read about proposals')}
         ${card('↗', 'Ambassadors', 'Discover the ambassador program and its expectations.', '#/community/ambassadors', 'Explore the program')}
         ${card('▦', 'Events', 'Check for published events or suggest one for the community.', '#/community/events', 'View events')}
         ${card('＋', 'Grants', 'Review the grants information. No funding commitments are made here.', '#/community/grants', 'Explore grants')}
@@ -142,7 +142,7 @@
       <div class="community-grid">${actions.map(([icon, title, description, key, label]) => formCard(icon, title, description, key, label)).join('')}</div>
       <section class="community-section community-policy">
         ${sectionHeading('Reward and support policy', 'Approved participants may qualify for programme-specific support. Applying or participating does not guarantee a reward, grant, or selection.')}
-        <p>Depending on the programme, approved participants may receive LDX rewards for verified contributions, milestone-based rewards, recognition, certificates, community badges, ecosystem grants, or development support. Eligibility, verification, available budget, and approval apply. Specific amounts, distribution schedules, and conditions will be shared through official Lidex channels and programme agreements.</p>
+        <p>Depending on the programme, approved participants may receive LDX for verified contributions, milestone-based support, recognition, certificates, community badges, ecosystem grants, or development support. Eligibility, verification, available budget, and approval apply. Specific amounts, distribution schedules, and conditions will be shared through official Lidex channels and programme agreements.</p>
         <p>Never provide wallet passwords, private keys, or recovery phrases. Application forms are hosted by Typeform; this website does not collect or store applications.</p>
         <details class="community-consent"><summary>Privacy and consent text for the Typeforms</summary>
           <p>By submitting the external form, you agree that Lidex may use the information provided to review your application, communicate with you, and administer the relevant community programme.</p>
@@ -175,9 +175,9 @@
 
   function governancePage() {
     const stages = ['Draft an idea', 'Discuss it publicly', 'Revise with feedback', 'Publish an official decision'];
-    return `<div class="eyebrow">Community</div><h1 class="community-page-title">Governance &amp; LIPs</h1>
-      <p class="community-page-lede">Lidex Improvement Proposals (LIPs) can provide a clear way to document and discuss changes. This static page does not register proposals, count votes, or enact governance decisions.</p>
-      <section class="community-section">${sectionHeading('Proposal process', 'A suggested discussion flow; it is not an active on-chain governance process.')}
+    return `<div class="eyebrow">Community</div><h1 class="community-page-title">Proposals &amp; LIPs</h1>
+      <p class="community-page-lede">Lidex Improvement Proposals (LIPs) can provide a clear way to document and discuss changes. This static page does not register proposals, count votes, or enact on-chain decisions.</p>
+      <section class="community-section">${sectionHeading('Proposal process', 'A suggested discussion flow; it is not an active on-chain decision process.')}
         <ol class="community-steps">${stages.map((stage) => `<li>${stage}</li>`).join('')}</ol>
       </section>
       <section class="community-section">${emptyState('No active proposals published', 'There is no proposal registry or voting system connected to this page. Any decisions will be announced through official Lidex channels.')}</section>
@@ -196,10 +196,10 @@
       <section class="community-section">${sectionHeading('What to expect')}
         <div class="community-grid two">
           <article class="card community-card"><h3>Participation</h3><p>Be constructive, respectful, and transparent when representing the project.</p></article>
-          <article class="card community-card"><h3>Recognition and rewards</h3><p>Approved participants may qualify for milestone-based LDX rewards or other programme benefits, subject to eligibility, verification, available budget, and approval. Applying does not guarantee selection or rewards.</p></article>
+          <article class="card community-card"><h3>Recognition and participation</h3><p>Approved participants may qualify for milestone-based programme support or other benefits, subject to eligibility, verification, available budget, and approval. Applying does not guarantee selection.</p></article>
         </div>
       </section>
-      <section class="community-section community-bottom-cta">${sectionHeading('Interested in becoming an ambassador?', 'The application button opens the Lidex Ambassador Typeform. Selected participants may qualify for programme benefits or milestone-based rewards, subject to eligibility, verification, available budget, and approval. Applying does not guarantee a reward or selection.')}
+      <section class="community-section community-bottom-cta">${sectionHeading('Interested in becoming an ambassador?', 'The application button opens the Lidex Ambassador Typeform. Selected participants may qualify for programme benefits or milestone-based support, subject to eligibility, verification, available budget, and approval. Applying does not guarantee selection.')}
         ${formLink('ambassador', 'Ambassador application', 'btn')}</section>`;
   }
 
@@ -270,10 +270,10 @@
       <div class="community-command"><span>Local devnet</span><code>npm run devnet</code><span>Run from the project repository.</span></div>
     </section>
     <section class="community-section" id="community-grants">
-      ${sectionHeading('Developer grants and rewards', 'Applications are reviewed under programme eligibility, verification, available budget, milestones, and approval. Applying does not guarantee funding or a reward.')}
+      ${sectionHeading('Developer grants and support', 'Applications are reviewed under programme eligibility, verification, available budget, milestones, and approval. Applying does not guarantee funding or support.')}
       <div class="community-grid two">
         <article class="card community-card"><h3>Build with programme support</h3><p>Developers may apply for an ecosystem grant or propose milestone-based contributions. Any support depends on the approved programme terms.</p><a class="community-resource-action" href="#/community/grants">Learn about Lidex grants <span aria-hidden="true">→</span></a></article>
-        <article class="card community-card"><h3>Potential rewards</h3><p>Approved participants may qualify for LDX rewards for verified contributions or agreed milestones. No fixed amount or payment schedule is promised on this page.</p></article>
+        <article class="card community-card"><h3>Potential support</h3><p>Approved participants may qualify for LDX for verified contributions or agreed milestones. No fixed amount or payment schedule is promised on this page.</p></article>
       </div>
     </section>
     <section class="community-section community-bottom-cta" id="community-support">
@@ -289,8 +289,8 @@
   function validatorsPage() {
     return `<div class="eyebrow">Network participation</div><h1 class="community-page-title">Validator Interest</h1>
       <p class="community-page-lede">Lidex welcomes individuals and organisations interested in supporting the security, reliability, and decentralisation of its blockchain network.</p>
-      <section class="community-section">${emptyState('Express interest in becoming a validator', 'This is an expression of interest only. It does not guarantee validator approval, network access, or staking rewards. Technical requirements will be shared when available.')}</section>
-      <section class="community-section community-bottom-cta">${sectionHeading('Share your validator interest', 'The button opens the Lidex Validator Interest Typeform. This is an expression of interest, not a guarantee of validator approval or staking rewards. Never share private keys, wallet passwords, or recovery phrases.')}
+      <section class="community-section">${emptyState('Express interest in becoming a validator', 'This is an expression of interest only. It does not guarantee validator approval or network access. Technical requirements will be shared when available.')}</section>
+      <section class="community-section community-bottom-cta">${sectionHeading('Share your validator interest', 'The button opens the Lidex Validator Interest Typeform. This is an expression of interest, not a guarantee of validator approval. Never share private keys, wallet passwords, or recovery phrases.')}
         ${formLink('validator', 'Validator interest form', 'btn')}</section>`;
   }
 
@@ -333,7 +333,7 @@
         <div class="community-chip-list">${work.map((item) => `<span class="community-chip">${item}</span>`).join('')}</div>
       </section>
       <section class="community-section">${emptyState('Public contributor profiles are not available', 'No names, rankings, badges, activity counts, or contribution totals are displayed because a verified directory is not connected.')}</section>
-      <p class="community-policy-copy">Verified contributions may qualify for recognition or approved LDX rewards, subject to programme eligibility, verification, available budget, and approval. Applying or contributing does not guarantee a reward.</p>
+      <p class="community-policy-copy">Verified contributions may qualify for recognition or approved LDX, subject to programme eligibility, verification, available budget, and approval. Applying or contributing does not guarantee a reward.</p>
       <section class="community-section community-bottom-cta">${sectionHeading('Want to contribute?', 'The interest button opens the Lidex Contributor Typeform, or start a conversation in Telegram.')}
         <div class="community-actions">${formLink('contributor', 'Contributor interest', 'btn')}${socialLink('telegram', 'Join Telegram', 'btn ghost')}</div></section>`;
   }
@@ -343,8 +343,8 @@
       ['What is the Lidex community site?', 'These are static information pages. They do not have accounts, a forum backend, application processing, or data storage.'],
       ['Where can I talk with the community?', `Use the official Telegram channel: ${links.telegram}. Public discussion links are also provided on the Discussions page.`],
       ['How do I apply to a program?', 'Choose a program and open its Typeform using the application buttons. Typeform hosts the form; this website does not collect or store application data.'],
-      ['Is a governance vote happening here?', 'No. The website does not accept or count votes. Any official governance process will be announced separately.'],
-      ['Are grant funds or ambassador rewards guaranteed?', 'No. Approved participants may qualify for LDX rewards, milestone support, recognition, or grants depending on the programme. Eligibility, verification, available budget, and approval apply. Applying does not guarantee a reward.'],
+      ['Is a proposal vote happening here?', 'No. The website does not accept or count votes. Any official process will be announced separately.'],
+      ['Are grant funds or ambassador support guaranteed?', 'No. Approved participants may qualify for LDX, milestone support, recognition, or grants depending on the programme. Eligibility, verification, available budget, and approval apply. Applying does not guarantee a reward.'],
       ['How do I get help with the network?', 'Use the Contact Support button to open the Lidex support Typeform, or review the Lidex public channels. Never send passwords, private keys, or recovery phrases.'],
       ['How is my application information used?', 'When the external Typeform links are configured, each relevant form should include the privacy and consent statement supplied in the Lidex application-form brief. This website does not collect or store applications.'],
     ];
