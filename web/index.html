@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Lidex</title>
+<title>Lidex — Independent EVM-Compatible Layer 1 Blockchain</title>
 <meta name="description" content="Lidex is an independent, EVM-compatible blockchain with a live explorer, LDX network data, and tools to create tokens and NFTs." />
 <link rel="canonical" href="https://lidex.tech/" />
 <meta property="og:site_name" content="Lidex" />
@@ -170,52 +170,147 @@
   .hidden { display: none !important; }
   .num { font-variant-numeric: tabular-nums; }
   [hidden] { display: none !important; }
-  header.site-header.landing-header { min-height: 78px; justify-content: space-between; padding: 14px clamp(18px, 5vw, 80px); }
+  /* ================= Landing page — clean, modern, green/white ================= */
+  header.site-header.landing-header {
+    min-height: 74px;
+    justify-content: space-between;
+    padding: 12px clamp(18px, 5vw, 80px);
+    background: rgba(255, 255, 255, .92);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid rgba(15, 59, 36, .12);
+  }
   .landing-header .brand { flex-shrink: 0; }
-  .landing-nav { display: flex; align-items: center; justify-content: center; gap: clamp(20px, 4vw, 54px); margin: 0 auto; }
-  .landing-nav a { color: var(--text); font-size: 14px; font-weight: 550; }
-  .landing-nav a:hover { color: var(--accent-2); }
-  .landing-launch { flex-shrink: 0; padding: 10px 18px; }
-  .landing-main { max-width: none; padding: 0; }
-  .landing-hero { min-height: 428px; position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
+  .landing-nav { display: flex; align-items: center; gap: clamp(16px, 3vw, 42px); margin: 0 auto; }
+  .landing-nav a { color: #14241b; font-size: 14.5px; font-weight: 550; transition: color .16s ease; }
+  .landing-nav a:hover { color: var(--accent); }
+  .landing-launch {
+    background: var(--accent); color: #fff; border-color: transparent;
+    padding: 10px 18px; font-weight: 600;
+  }
+  .landing-launch:hover { background: var(--accent-2); color: #06210f; box-shadow: 0 10px 26px rgba(32, 168, 91, .28); }
+  .landing-menu-btn {
+    display: none; width: 42px; height: 42px; border-radius: 12px; flex-direction: column;
+    align-items: center; justify-content: center; gap: 5px; cursor: pointer;
+    background: transparent; border: 1px solid rgba(15, 59, 36, .18);
+  }
+  .landing-menu-btn span { display: block; width: 18px; height: 2px; background: #14241b; border-radius: 2px; transition: transform .2s ease, opacity .2s ease; }
+  .landing-menu-btn.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+  .landing-menu-btn.open span:nth-child(2) { opacity: 0; }
+  .landing-menu-btn.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+  .landing-mobile-menu {
+    position: absolute; top: 100%; left: 0; right: 0; z-index: 6;
+    background: #fff; border-bottom: 1px solid rgba(15, 59, 36, .12);
+    padding: 14px clamp(18px, 5vw, 80px) 20px;
+    display: flex; flex-direction: column; gap: 2px;
+    box-shadow: 0 18px 40px rgba(15, 59, 36, .12);
+  }
+  .landing-mobile-menu a { padding: 11px 6px; color: #14241b; font-weight: 550; border-bottom: 1px solid rgba(15, 59, 36, .08); }
+  .landing-mobile-menu a.landing-launch { border-bottom: 0; margin-top: 10px; justify-content: center; }
+  .landing-main { max-width: none; padding: 0; background: #fff; }
+  .landing-hero {
+    position: relative; overflow: hidden; border-bottom: 1px solid rgba(15, 59, 36, .1);
+    background:
+      radial-gradient(900px 480px at 85% -10%, rgba(32, 168, 91, .14), transparent 60%),
+      radial-gradient(620px 380px at 4% 2%, rgba(32, 168, 91, .08), transparent 60%),
+      #fff;
+  }
+  .landing-hero-inner { display: flex; align-items: center; position: relative; z-index: 1; padding: clamp(56px, 9vw, 120px) 0 clamp(64px, 8vw, 110px); }
   .landing-wrap { width: calc(100% - clamp(32px, 6vw, 128px)); margin: 0 auto; }
-  .landing-hero-inner { min-height: 428px; display: flex; align-items: center; position: relative; z-index: 1; padding: 48px 0 52px; }
-  .landing-copy { width: min(520px, 52%); }
-  .landing-eyebrow { color: var(--accent-2); text-transform: uppercase; letter-spacing: .24em; font-size: 11px; font-weight: 650; margin-bottom: 16px; }
-  .landing-title { font-size: clamp(54px, 6vw, 80px); line-height: .94; letter-spacing: -.055em; margin: 0 0 16px; }
-  .landing-lede { color: #c4cce2; font-size: 18px; line-height: 1.45; margin: 0 0 22px; }
-  .landing-actions { display: flex; flex-wrap: wrap; gap: 12px; }
-  .landing-live { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; margin-top: 22px; }
-  .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 12px rgba(72, 213, 151, .7); }
-  .landing-live.down .live-dot { background: var(--bad); box-shadow: 0 0 12px rgba(255, 107, 129, .7); }
+  .landing-copy { width: min(660px, 62%); }
+  .landing-eyebrow { color: var(--accent); text-transform: uppercase; letter-spacing: .24em; font-size: 12px; font-weight: 650; margin-bottom: 18px; }
+  .landing-title { font-size: clamp(42px, 6.2vw, 82px); line-height: 1.0; letter-spacing: -.045em; margin: 0 0 20px; color: #0e1c14; }
+  .landing-lede { color: #4c5a51; font-size: clamp(16px, 1.1vw, 19px); line-height: 1.6; margin: 0 0 16px; max-width: 58ch; }
+  .landing-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 26px 0 30px; }
+  .landing-actions .btn { padding: 13px 22px; font-size: 15px; }
+  .landing-actions .btn:not(.ghost) { background: var(--accent); color: #fff; }
+  .landing-actions .btn:not(.ghost):hover { box-shadow: 0 12px 30px rgba(32, 168, 91, .3); }
+  .landing-actions .btn.ghost { color: #0b6b3e; border-color: rgba(28, 143, 60, .45); background: #fff; }
+  .landing-actions .btn.ghost:hover { background: #eaf6ee; box-shadow: none; }
+  .landing-netstatus { display: flex; flex-wrap: wrap; gap: 10px; }
+  .ns-chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(15, 59, 36, .14); background: #fff; font-size: 13px; }
+  .ns-chip .ns-label { color: #7a877e; }
+  .ns-chip .ns-value { color: #0e1c14; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ns-chip.live .ns-value { color: var(--accent); }
+  .ns-chip.down { border-color: rgba(255, 107, 129, .4); }
+  .ns-chip.down .ns-value { color: var(--bad); }
+  .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px rgba(32, 168, 91, .6); animation: lppulse 2.4s ease-in-out infinite; flex: 0 0 auto; }
+  @keyframes lppulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+  .ns-chip.down .live-dot { background: var(--bad); box-shadow: 0 0 10px rgba(255, 107, 129, .5); animation: none; }
   .landing-art { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-  .landing-sphere { position: absolute; top: 112px; right: 29%; width: 164px; height: 164px; background: url("lidex-logo.png") center / contain no-repeat; filter: drop-shadow(0 0 30px rgba(32, 168, 91, .5)); }
-  .landing-orbit { position: absolute; width: 1600px; height: 620px; left: 50%; bottom: -486px; transform: translateX(-50%) rotate(-4deg); border: 2px solid transparent; border-top-color: rgba(129, 227, 168, .8); border-radius: 50%; box-shadow: 0 -10px 32px rgba(32, 168, 91, .4); }
-  .landing-features { border-bottom: 1px solid var(--line); }
-  .landing-feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); padding: 38px 0; }
-  .landing-feature { min-height: 72px; display: flex; align-items: flex-start; gap: 20px; padding: 0 34px; border-right: 1px solid var(--line); }
-  .landing-feature:first-child { padding-left: 0; }
-  .landing-feature:last-child { padding-right: 0; border-right: 0; }
-  .landing-icon { width: 54px; height: 54px; flex: 0 0 54px; display: grid; place-items: center; border-radius: 50%; color: var(--accent-2); background: radial-gradient(circle, rgba(32, 168, 91, .22), rgba(32, 168, 91, .08)); font-size: 25px; }
-  .landing-feature h3 { font-size: 16px; margin: 3px 0 6px; }
-  .landing-feature p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.55; max-width: 250px; }
-  .landing-ecosystem { padding: 34px 0 52px; }
-  .landing-ecosystem-grid { display: grid; grid-template-columns: 1.25fr repeat(3, 1fr); gap: 24px; align-items: stretch; }
-  .landing-intro { align-self: center; padding-right: 18px; }
-  .landing-intro h2 { font-size: 34px; line-height: 1.08; letter-spacing: -.035em; margin: 0 0 12px; }
-  .landing-intro p { color: var(--muted); font-size: 14px; line-height: 1.55; margin: 0; max-width: 360px; }
-  .landing-card { min-height: 202px; padding: 18px 22px; display: flex; flex-direction: column; align-items: flex-start; }
-  .landing-card .landing-icon { width: 50px; height: 50px; flex-basis: 50px; margin-bottom: 10px; }
-  .landing-card h3 { font-size: 16px; margin-bottom: 7px; }
-  .landing-card p { color: var(--muted); font-size: 13.5px; line-height: 1.5; margin: 0 0 14px; }
-  .landing-card a { color: var(--accent-2); font-size: 13px; font-weight: 550; margin-top: auto; }
-  .landing-footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-  .landing-footer p { margin: 0; }
-  .landing-footer a { color: var(--accent-2); }
-  .social-links { display: flex; align-items: center; gap: 10px; }
-  .social-links a { display: grid; width: 40px; height: 40px; place-items: center; border: 1px solid var(--line); border-radius: 50%; color: var(--muted); transition: color .16s ease, background .16s ease, border-color .16s ease; }
-  .social-links a:hover { color: var(--accent-2); background: var(--panel-strong); border-color: rgba(129, 227, 168, .35); }
-  .social-links svg { display: block; width: 19px; height: 19px; fill: currentColor; }
+  .landing-sphere {
+    position: absolute; top: 11%; right: 11%;
+    width: clamp(180px, 16vw, 320px); height: clamp(180px, 16vw, 320px);
+    background: url("lidex-logo.png") center / contain no-repeat;
+    filter: drop-shadow(0 0 40px rgba(32, 168, 91, .35));
+  }
+  .landing-orbit {
+    position: absolute; width: 900px; height: 900px; right: -380px; top: -380px;
+    border: 2px dashed rgba(32, 168, 91, .35); border-radius: 50%;
+    animation: lpspin 60s linear infinite;
+  }
+  .landing-orbit::after {
+    content: ''; position: absolute; top: -5px; left: 50%; margin-left: -5px;
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 12px rgba(32, 168, 91, .8);
+  }
+  @keyframes lpspin { to { transform: rotate(360deg); } }
+  .landing-section { padding: clamp(56px, 7vw, 110px) 0; border-bottom: 1px solid rgba(15, 59, 36, .1); }
+  .section-head { max-width: 780px; margin-bottom: clamp(32px, 4vw, 56px); }
+  .section-head h2 { font-size: clamp(28px, 3.4vw, 46px); line-height: 1.1; letter-spacing: -.03em; margin: 0 0 14px; color: #0e1c14; }
+  .section-lede { color: #4c5a51; font-size: clamp(15px, 1vw, 17px); line-height: 1.65; margin: 0; max-width: 64ch; }
+  .lp-grid { display: grid; gap: 20px; }
+  .lp-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lp-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .lp-card {
+    background: #fff; border: 1px solid rgba(15, 59, 36, .12); border-radius: 18px;
+    padding: 26px; display: flex; flex-direction: column;
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+  }
+  .lp-card:hover { transform: translateY(-3px); box-shadow: 0 18px 40px rgba(15, 59, 36, .1); border-color: rgba(32, 168, 91, .4); }
+  .lp-icon {
+    width: 52px; height: 52px; display: grid; place-items: center; border-radius: 14px;
+    color: #fff; background: linear-gradient(140deg, var(--accent), #177a33); font-size: 24px; margin-bottom: 16px;
+  }
+  .lp-card h3 { font-size: 18px; margin: 0 0 8px; color: #0e1c14; }
+  .lp-card p { color: #4c5a51; font-size: 14px; line-height: 1.6; margin: 0 0 16px; }
+  .lp-card .lp-link { color: var(--accent); font-weight: 600; font-size: 14px; margin-top: auto; display: inline-flex; align-items: center; gap: 6px; }
+  .lp-card .lp-link:hover { text-decoration: underline; }
+  .lp-features { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+  .lp-features li {
+    display: flex; align-items: center; gap: 12px; padding: 14px 18px;
+    background: #f4f9f5; border: 1px solid rgba(15, 59, 36, .1); border-radius: 12px;
+    font-size: 14.5px; color: #1c2c22;
+  }
+  .lp-features li::before { content: '\2713'; color: var(--accent); font-weight: 700; }
+  .lp-coin-grid { display: grid; grid-template-columns: 1.2fr .8fr; gap: 36px; align-items: center; }
+  .lp-coin-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .lp-fact { background: #fff; border: 1px solid rgba(15, 59, 36, .12); border-radius: 14px; padding: 16px 18px; }
+  .lp-fact .lp-fact-label { font-size: 11.5px; text-transform: uppercase; letter-spacing: .12em; color: #7a877e; }
+  .lp-fact .lp-fact-value { font-size: 18px; font-weight: 650; color: #0e1c14; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .lp-live-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+  .lp-stat { background: #fff; border: 1px solid rgba(15, 59, 36, .12); border-radius: 14px; padding: 18px; }
+  .lp-stat .lp-stat-label { font-size: 11.5px; text-transform: uppercase; letter-spacing: .12em; color: #7a877e; }
+  .lp-stat .lp-stat-value { font-size: clamp(17px, 1.5vw, 22px); font-weight: 650; color: #0e1c14; margin-top: 8px; font-variant-numeric: tabular-nums; word-break: break-all; }
+  .lp-stat .lp-stat-value.live { color: var(--accent); }
+  .lp-stat .lp-stat-value.down { color: var(--bad); font-size: 13.5px; }
+  .lp-live-note { margin: 16px 0 0; color: #7a877e; font-size: 13.5px; }
+  .lp-live-note a { color: var(--accent); font-weight: 600; }
+  .lp-join .section-head { margin-inline: auto; text-align: center; }
+  .lp-join .lp-join-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 8px; }
+  .landing-footer { background: #f4f9f5; border-top: 1px solid rgba(15, 59, 36, .12); padding: clamp(48px, 6vw, 80px) 0 32px; }
+  .lp-footer-grid { display: grid; grid-template-columns: 1.5fr repeat(3, 1fr) 1.2fr; gap: 32px; }
+  .lp-footer-brand strong { display: block; font-size: 16px; letter-spacing: .1em; color: #0e1c14; margin-bottom: 6px; }
+  .lp-footer-brand p { color: #4c5a51; font-size: 13.5px; line-height: 1.6; margin: 0 0 14px; max-width: 30ch; }
+  .lp-footer-col h4 { font-size: 12.5px; text-transform: uppercase; letter-spacing: .12em; color: #0b6b3e; margin: 0 0 14px; }
+  .lp-footer-col a { display: block; color: #4c5a51; font-size: 14px; padding: 5px 0; transition: color .16s ease; }
+  .lp-footer-col a:hover { color: var(--accent); }
+  .lp-footer-bottom {
+    display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
+    margin-top: 44px; padding-top: 24px; border-top: 1px solid rgba(15, 59, 36, .12);
+    color: #7a877e; font-size: 13px;
+  }
+  .landing-footer .social-links a { border-color: rgba(15, 59, 36, .18); color: #4c5a51; }
+  .landing-footer .social-links a:hover { color: var(--accent); border-color: rgba(32, 168, 91, .4); background: #eaf6ee; }
   @media (min-width: 1440px) {
     body { font-size: clamp(16px, .7vw, 18px); }
     header.site-header { gap: clamp(22px, 1.5vw, 36px); }
@@ -245,29 +340,17 @@
     .kvs { font-size: clamp(15px, .8vw, 19px); }
     .seg button { font-size: clamp(15px, .8vw, 18px); }
     footer.site-footer { font-size: clamp(14px, .75vw, 17px); }
-    .landing-header .landing-nav { gap: clamp(28px, 3vw, 64px); }
     .landing-nav a { font-size: clamp(16px, .85vw, 20px); }
     .landing-launch { padding: 13px 22px; }
-    .landing-hero, .landing-hero-inner { min-height: clamp(500px, 33vw, 760px); }
-    .landing-title { font-size: clamp(76px, 4.8vw, 124px); }
+    .landing-title { font-size: clamp(70px, 4.6vw, 118px); }
     .landing-eyebrow { font-size: clamp(13px, .8vw, 17px); }
-    .landing-lede { font-size: clamp(22px, 1.2vw, 28px); }
-    .landing-live { font-size: clamp(14px, .75vw, 17px); }
-    .landing-actions .btn { font-size: clamp(16px, .85vw, 20px); padding: 14px 22px; }
-    .landing-sphere { width: clamp(190px, 13vw, 340px); height: clamp(190px, 13vw, 340px); }
-    .landing-feature-grid { padding: clamp(50px, 4vw, 78px) 0; }
-    .landing-feature { min-height: 90px; gap: clamp(22px, 2vw, 40px); padding-inline: clamp(34px, 3vw, 64px); }
-    .landing-icon { width: clamp(58px, 3.4vw, 76px); height: clamp(58px, 3.4vw, 76px); flex-basis: clamp(58px, 3.4vw, 76px); font-size: clamp(27px, 1.5vw, 34px); }
-    .landing-feature h3, .landing-card h3 { font-size: clamp(20px, 1.1vw, 24px); }
-    .landing-feature p, .landing-card p { font-size: clamp(16px, .9vw, 20px); }
-    .landing-ecosystem { padding: clamp(50px, 3.5vw, 78px) 0 clamp(64px, 4vw, 88px); }
-    .landing-ecosystem-grid { gap: clamp(28px, 2vw, 44px); }
-    .landing-intro h2 { font-size: clamp(40px, 2.3vw, 54px); }
-    .landing-intro p { font-size: clamp(17px, .95vw, 21px); }
-    .landing-card { min-height: clamp(240px, 18vw, 320px); padding: clamp(24px, 1.8vw, 36px); }
-    .landing-card .landing-icon { width: clamp(54px, 3vw, 68px); height: clamp(54px, 3vw, 68px); flex-basis: clamp(54px, 3vw, 68px); }
-    .landing-card a { font-size: clamp(15px, .8vw, 18px); }
-    .landing-footer { font-size: clamp(15px, .8vw, 18px); }
+    .landing-lede { font-size: clamp(20px, 1.15vw, 26px); }
+    .landing-actions .btn { font-size: clamp(16px, .85vw, 20px); padding: 15px 24px; }
+    .landing-sphere { width: clamp(220px, 13vw, 380px); height: clamp(220px, 13vw, 380px); }
+    .lp-card { padding: clamp(26px, 1.8vw, 36px); }
+    .lp-card h3 { font-size: clamp(20px, 1.1vw, 24px); }
+    .lp-card p { font-size: clamp(16px, .9vw, 19px); }
+    .lp-fact .lp-fact-value { font-size: clamp(20px, 1.1vw, 24px); }
   }
   @media (max-width: 760px) {
     .scan-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -293,36 +376,22 @@
       scrollbar-width: thin;
     }
     #explorerHeader nav.tabs a { flex: 0 0 auto; white-space: nowrap; }
-    header.site-header.landing-header {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 8px 16px;
-    }
-    .landing-header .landing-nav {
-      grid-column: 1 / -1;
-      grid-row: 2;
-      width: 100%;
-      min-width: 0;
-      justify-self: stretch;
-      justify-content: center;
-      margin: 0;
-    }
+    .lp-grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .lp-live-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .lp-footer-grid { grid-template-columns: 1fr 1fr 1fr; }
+    .lp-footer-brand { grid-column: 1 / -1; }
   }
-  @media (max-width: 1000px) {
-    .landing-ecosystem-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .landing-intro { grid-column: 1 / -1; padding: 0 0 4px; }
-    .landing-sphere { right: 17%; }
+  @media (max-width: 900px) {
+    .landing-menu-btn { display: flex; }
+    .landing-nav { display: none; }
+    .lp-coin-grid { grid-template-columns: 1fr; gap: 24px; }
   }
-  @media (min-width: 701px) and (max-width: 1000px) {
-    .landing-feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 0; }
-    .landing-feature:nth-child(2) { border-right: 0; }
-    .landing-feature:last-child { grid-column: 1 / -1; justify-self: center; }
+  @media (max-width: 760px) {
+    .lp-grid.cols-3, .lp-grid.cols-4 { grid-template-columns: 1fr; }
+    .lp-live-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .lp-footer-grid { grid-template-columns: 1fr 1fr; }
   }
   @media (max-width: 700px) {
-    header.site-header.landing-header { min-height: 0; padding: 10px 18px; gap: 8px 12px; }
-    .landing-nav { flex-wrap: wrap; gap: 4px 18px; }
-    .landing-nav a { padding: 5px 0; font-size: 13px; }
-    .landing-launch { padding: 9px 13px; font-size: 12px; }
     #explorerHeader {
       grid-template-columns: minmax(0, 1fr);
       gap: 8px;
@@ -348,36 +417,23 @@
     #explorerHeader nav.tabs::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 999px; }
     #explorerHeader nav.tabs a { padding: 8px 12px; }
     .landing-wrap { width: calc(100% - 36px); }
-    .landing-hero, .landing-hero-inner { min-height: 450px; }
-    .landing-hero-inner { align-items: flex-start; padding: 56px 0 38px; }
+    .landing-hero-inner { align-items: flex-start; padding: 56px 0 48px; }
     .landing-copy { width: 100%; }
-    .landing-title { font-size: clamp(58px, 16vw, 76px); }
-    .landing-lede { font-size: 16px; }
-    .landing-sphere { width: 92px; height: 92px; top: auto; bottom: 25px; right: 13%; }
-    .landing-orbit { width: 920px; height: 380px; bottom: -302px; }
-    .landing-feature-grid { grid-template-columns: 1fr; padding: 12px 0; }
-    .landing-feature, .landing-feature:first-child, .landing-feature:last-child { padding: 17px 0; border-right: 0; border-bottom: 1px solid var(--line); }
-    .landing-feature:last-child { border-bottom: 0; }
-    .landing-ecosystem-grid { grid-template-columns: 1fr; gap: 14px; }
-    .landing-intro { grid-column: auto; }
-    .landing-intro h2 { font-size: 30px; }
-    .landing-card { min-height: 180px; }
-    .landing-footer { align-items: flex-start; flex-direction: column; }
+    .landing-title { font-size: clamp(44px, 13vw, 64px); }
+    .landing-sphere { width: 110px; height: 110px; right: 6%; top: 7%; }
+    .landing-orbit { width: 520px; height: 520px; right: -230px; top: -230px; }
+    .lp-footer-grid { grid-template-columns: 1fr 1fr; }
+    .lp-footer-bottom { flex-direction: column; align-items: flex-start; }
   }
   @media (max-width: 540px) {
     header.site-header.landing-header { padding-inline: 12px; }
     .brand-logo { width: 36px; height: 36px; }
     .landing-header .brand { gap: 8px; }
-    .landing-launch { padding: 8px 10px; font-size: 11.5px; }
-    .landing-header .landing-nav {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 4px 12px;
-      width: 100%;
-    }
-    .landing-nav a { text-align: center; }
     #explorerHeader { padding-inline: 12px; }
     #explorerHeader nav.tabs { margin-inline: -12px; padding-inline: 12px; }
+    .lp-live-grid { grid-template-columns: 1fr; }
+    .lp-footer-grid { grid-template-columns: 1fr; }
+    .lp-coin-facts { grid-template-columns: 1fr; }
   }
 </style>
 </head>
@@ -389,12 +445,23 @@
     <img class="brand-logo" src="lidex-logo.png" alt="" />
     <span class="brand-text"><strong>LIDEX</strong><small>Blockchain</small></span>
   </a>
-  <nav class="landing-nav" aria-label="Main navigation">
+  <nav class="landing-nav" id="landingNav" aria-label="Main navigation">
     <a href="#network">Network</a>
     <a href="#ecosystem">Ecosystem</a>
+    <a href="#developers">Developers</a>
+    <a href="#network">About LIDEX</a>
+    <a class="btn landing-launch" href="#/">Launch Explorer <span aria-hidden="true">↗</span></a>
   </nav>
-  <a class="btn ghost landing-launch" href="#/">Launch Explorer <span aria-hidden="true">↗</span></a>
+  <button class="landing-menu-btn" id="landingMenuBtn" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="landingMobileMenu"><span></span><span></span><span></span></button>
 </header>
+<div class="landing-mobile-menu" id="landingMobileMenu" hidden>
+  <a href="#network">Network</a>
+  <a href="#ecosystem">Ecosystem</a>
+  <a href="#developers">Developers</a>
+  <a href="#network">About LIDEX</a>
+  <a class="btn landing-launch" href="#/">Launch Explorer <span aria-hidden="true">↗</span></a>
+</div>
+
 
 <header class="site-header" id="explorerHeader" hidden>
   <a class="brand" href="#/">
@@ -419,70 +486,169 @@
 
 
 <main class="landing-main" id="landingPage">
-  <section class="landing-hero" id="network">
+  <section class="landing-hero" id="hero">
     <div class="landing-art" aria-hidden="true"><div class="landing-orbit"></div><div class="landing-sphere"></div></div>
     <div class="landing-wrap landing-hero-inner">
       <div class="landing-copy">
-        <div class="landing-eyebrow">The next generation of blockchain</div>
-        <h1 class="landing-title">Everything<br>ends here.</h1>
-        <p class="landing-lede">One independent blockchain.<br>Limitless possibilities.</p>
+        <div class="landing-eyebrow">The universal interoperability infrastructure</div>
+        <h1 class="landing-title">Bringing Blockchain<br>Ecosystems Together.</h1>
+        <p class="landing-lede">LIDEX is an independent, EVM-compatible Layer 1 blockchain designed to provide an open foundation for decentralized applications, digital assets and connected blockchain ecosystems.</p>
+        <p class="landing-lede">Powered by its own mainnet and native LDX coin, LIDEX creates an environment for developers, businesses and users to explore and build on blockchain technology.</p>
         <div class="landing-actions">
           <a class="btn" href="#/blocks">Explore the Network <span aria-hidden="true">→</span></a>
+          <a class="btn ghost" href="#developers">Build on LIDEX <span aria-hidden="true">→</span></a>
         </div>
-        <div class="landing-live" id="landingLive">
-          <span class="live-dot" aria-hidden="true"></span>
-          <span id="landingNodeState">Connecting to node…</span>
-          <span aria-hidden="true">·</span>
-          <span>Chain <span id="landingChainId">—</span></span>
-          <span aria-hidden="true">·</span>
-          <span>Block <span id="landingHeight">—</span></span>
+        <div class="landing-netstatus">
+          <span class="ns-chip live" id="heroStatusChip"><span class="live-dot"></span><span id="heroNetStatus">Mainnet Live</span></span>
+          <span class="ns-chip"><span class="ns-label">Network Type</span><span class="ns-value">Independent Layer 1</span></span>
+          <span class="ns-chip"><span class="ns-label">Chain ID</span><span class="ns-value" id="heroChainId">72122</span></span>
+          <span class="ns-chip"><span class="ns-label">Native Coin</span><span class="ns-value">LDX</span></span>
         </div>
       </div>
     </div>
   </section>
-  <section class="landing-features" aria-label="Network features">
-    <div class="landing-wrap landing-feature-grid">
-      <article class="landing-feature">
-        <div class="landing-icon" aria-hidden="true">ϟ</div>
-        <div><h3>EVM-compatible Layer 1</h3><p>An independent mainnet with<br>native coin and validator set.</p></div>
-      </article>
-      <article class="landing-feature">
-        <div class="landing-icon" aria-hidden="true">&lt;/&gt;</div>
-        <div><h3>Built for builders</h3><p>EVM-compatible, developer friendly,<br>with powerful tools.</p></div>
-      </article>
-      <article class="landing-feature">
-        <div class="landing-icon" aria-hidden="true">▱</div>
-        <div><h3>Digital assets for everyone</h3><p>Create tokens, NFTs and more —<br>without the complexity.</p></div>
-      </article>
+
+  <section class="landing-section" id="network">
+    <div class="landing-wrap">
+      <div class="section-head">
+        <div class="landing-eyebrow">The Lidex Network</div>
+        <h2>An Independent Blockchain. Built for an Open Ecosystem.</h2>
+        <p class="section-lede">LIDEX operates its own Layer 1 blockchain, with an independent network, validator infrastructure and native digital currency. Its EVM-compatible architecture provides developers with familiar tools and an accessible environment for deploying decentralized applications and blockchain-based solutions.</p>
+      </div>
+      <div class="lp-grid cols-3">
+        <article class="lp-card">
+          <div class="lp-icon" aria-hidden="true">⬡</div>
+          <h3>Independent Layer 1</h3>
+          <p>An independently operated blockchain with its own mainnet, consensus infrastructure and native coin.</p>
+        </article>
+        <article class="lp-card">
+          <div class="lp-icon" aria-hidden="true">&lt;/&gt;</div>
+          <h3>EVM-Compatible Technology</h3>
+          <p>A familiar development environment that supports Ethereum-compatible applications, smart contracts and developer tools.</p>
+        </article>
+        <article class="lp-card">
+          <div class="lp-icon" aria-hidden="true">◈</div>
+          <h3>Native Digital Economy</h3>
+          <p>Powered by Lidex Coin (LDX), the native currency used within the LIDEX network.</p>
+        </article>
+      </div>
     </div>
   </section>
-  <section class="landing-ecosystem" id="ecosystem">
-    <div class="landing-wrap landing-ecosystem-grid">
-      <div class="landing-intro">
-        <div class="landing-eyebrow">The ecosystem</div>
-        <h2>One network. Endless possibilities.</h2>
-        <p>Lidex gives you the tools to build, create and grow in a decentralized world.</p>
+
+  <section class="landing-section" id="ecosystem">
+    <div class="landing-wrap">
+      <div class="section-head">
+        <div class="landing-eyebrow">The Ecosystem</div>
+        <h2>One Network. Multiple Possibilities.</h2>
+        <p class="section-lede">LIDEX provides the foundation for an expanding ecosystem of blockchain applications, digital assets and decentralized services.</p>
       </div>
-      <article class="card landing-card">
-        <div class="landing-icon" aria-hidden="true">◇</div>
-        <h3>Explore the blockchain</h3>
-        <p>View blocks, transactions and network activity in real time.</p>
-        <a href="#/">Open Explorer <span aria-hidden="true">→</span></a>
-      </article>
-      <article class="card landing-card">
-        <div class="landing-icon" aria-hidden="true">▤</div>
-        <h3>Create tokens &amp; NFTs</h3>
-        <p>Launch your own digital assets with simple, secure tools.</p>
-        <a href="#/create">Get Started <span aria-hidden="true">→</span></a>
-      </article>
-      <article class="card landing-card" id="developers">
-        <div class="landing-icon" aria-hidden="true">⊞</div>
-        <h3>Build decentralized apps</h3>
-        <p>Connect with the live RPC endpoint and build on EVM-compatible infrastructure.</p>
-      </article>
+      <div class="lp-grid cols-4">
+        <article class="lp-card">
+          <div class="lp-icon" aria-hidden="true">⬡</div>
+          <h3>Explore the Network</h3>
+          <p>Discover network activity, blocks, transactions, validators and other on-chain information.</p>
+          <a class="lp-link" href="#/">Explore Network <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="lp-card">
+          <div class="lp-icon" aria-hidden="true">⊞</div>
+          <h3>Build Decentralized Applications</h3>
+          <p>Develop and deploy EVM-compatible smart contracts and decentralized applications on LIDEX.</p>
+          <a class="lp-link" href="#developers">Developer Resources <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="lp-card">
+          <div class="lp-icon" aria-hidden="true">▤</div>
+          <h3>Create Digital Assets</h3>
+          <p>Build blockchain-based assets, including tokens and NFTs, using supported smart contract standards.</p>
+          <a class="lp-link" href="#/create">Explore the Ecosystem <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="lp-card">
+          <div class="lp-icon" aria-hidden="true">⧇</div>
+          <h3>Connect to LIDEX</h3>
+          <p>Configure your wallet or application to interact with the LIDEX mainnet.</p>
+          <a class="lp-link" href="#network">Network Configuration <span aria-hidden="true">→</span></a>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="landing-section" id="developers">
+    <div class="landing-wrap">
+      <div class="section-head">
+        <div class="landing-eyebrow">Built for Developers</div>
+        <h2>Familiar Tools. Independent Infrastructure.</h2>
+        <p class="section-lede">LIDEX combines an independent Layer 1 network with EVM compatibility, providing developers with a familiar foundation for blockchain development.</p>
+      </div>
+      <ul class="lp-features">
+        <li>EVM-compatible smart contracts</li>
+        <li>Ethereum-compatible development tools</li>
+        <li>Dedicated mainnet infrastructure</li>
+        <li>Public RPC endpoint</li>
+        <li>WebSocket connectivity</li>
+        <li>On-chain transaction exploration</li>
+      </ul>
+      <div class="landing-actions" style="margin-top:28px">
+        <a class="btn" href="#/">Start Building <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="landing-section" id="ldx">
+    <div class="landing-wrap">
+      <div class="section-head">
+        <div class="landing-eyebrow">LIDEX Native Coin</div>
+        <h2>Meet LDX — The Native Coin of LIDEX.</h2>
+        <p class="section-lede">LDX powers the LIDEX blockchain economy and serves as the network's native digital currency. It is integrated into the network's transaction and blockchain operations.</p>
+      </div>
+      <div class="lp-coin-grid">
+        <div class="lp-coin-facts">
+          <div class="lp-fact"><div class="lp-fact-label">Native Coin</div><div class="lp-fact-value">Lidex Coin (LDX)</div></div>
+          <div class="lp-fact"><div class="lp-fact-label">Maximum Supply</div><div class="lp-fact-value">100,000,000 LDX</div></div>
+          <div class="lp-fact"><div class="lp-fact-label">Decimals</div><div class="lp-fact-value">18</div></div>
+          <div class="lp-fact"><div class="lp-fact-label">Network</div><div class="lp-fact-value">LIDEX Mainnet</div></div>
+        </div>
+        <div class="lp-join-actions" style="justify-content:flex-start">
+          <a class="btn" href="#/supply">Explore LDX <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="landing-section" id="transparency">
+    <div class="landing-wrap">
+      <div class="section-head">
+        <div class="landing-eyebrow">Network Transparency</div>
+        <h2>The Network, In Real Time.</h2>
+        <p class="section-lede">Explore the activity and infrastructure powering the LIDEX blockchain. All figures below are retrieved dynamically from the live mainnet.</p>
+      </div>
+      <div class="lp-live-grid">
+        <div class="lp-stat"><div class="lp-stat-label">Current Block Height</div><div class="lp-stat-value" id="lpBlockHeight">—</div></div>
+        <div class="lp-stat"><div class="lp-stat-label">Active Validators</div><div class="lp-stat-value" id="lpValidators">—</div></div>
+        <div class="lp-stat"><div class="lp-stat-label">Total LDX Issued</div><div class="lp-stat-value" id="lpTotalIssued">—</div></div>
+        <div class="lp-stat"><div class="lp-stat-label">Latest Transactions</div><div class="lp-stat-value" id="lpLatestTx">—</div></div>
+        <div class="lp-stat"><div class="lp-stat-label">Network Status</div><div class="lp-stat-value" id="lpNetStatus">—</div></div>
+      </div>
+      <p class="lp-live-note" id="lpLiveNote" hidden>Live data temporarily unavailable — <a href="https://explorer.lidex.tech" target="_blank" rel="noopener noreferrer">View on LIDEX Explorer</a></p>
+      <div class="landing-actions" style="margin-top:28px">
+        <a class="btn" href="#/">Open LIDEX Explorer <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="landing-section lp-join" id="join">
+    <div class="landing-wrap">
+      <div class="section-head">
+        <div class="landing-eyebrow">Join the Ecosystem</div>
+        <h2>Be Part of the LIDEX Ecosystem.</h2>
+        <p class="section-lede">Whether you are a developer, business, validator or blockchain enthusiast, LIDEX provides an open environment to explore blockchain technology and participate in its growing ecosystem. Discover the network. Build applications. Create digital assets. Contribute to the ecosystem.</p>
+      </div>
+      <div class="lp-join-actions">
+        <a class="btn" href="#/">Explore LIDEX <span aria-hidden="true">→</span></a>
+        <a class="btn ghost" href="#developers">Start Building <span aria-hidden="true">→</span></a>
+      </div>
     </div>
   </section>
 </main>
+
 
 <main id="explorerPage" hidden>
   <section class="scan-search" aria-label="Explorer search">
@@ -498,25 +664,65 @@
 
 
 <footer class="site-footer landing-footer" id="landingFooter">
-  <div class="landing-wrap landing-footer">
-    <p><a href="https://lidex.tech/">Lidex</a> · Independent. Open. Built to last.</p>
-    <p><span id="landingFooterStatus">Node connection is checked live.</span> <a id="landingOpenExplorer" href="https://lidex.tech/" hidden>Visit Lidex</a> <button class="btn ghost" id="retryNode" type="button" hidden>Retry connection</button></p>
-    <nav class="social-links" aria-label="Social media">
-      <a href="https://x.com/lidexOfficial" target="_blank" rel="noopener noreferrer" aria-label="Lidex on X">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18.9 2H22l-6.78 7.75L23.2 22h-6.25l-4.9-7.45L5.52 22H2.4l7.25-8.29L1.8 2h6.4l4.43 6.78L18.9 2Zm-1.1 18h1.73L7.28 3.9H5.42L17.8 20Z"/></svg>
-      </a>
-      <a href="https://t.me/lidexofficials" target="_blank" rel="noopener noreferrer" aria-label="Lidex on Telegram">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21.9 4.2 18.6 20c-.25 1.12-.91 1.4-1.85.87l-5.1-3.76-2.46 2.37c-.27.27-.5.5-1.03.5l.37-5.2 9.46-8.55c.41-.37-.09-.57-.64-.2L5.66 13.4.62 11.83c-1.1-.34-1.12-1.1.23-1.63L20.56 2.6c.91-.34 1.71.22 1.34 1.6Z"/></svg>
-      </a>
-      <a href="https://www.linkedin.com/company/lidexblockchain/" target="_blank" rel="noopener noreferrer" aria-label="Lidex on LinkedIn">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.45 2H3.55C2.69 2 2 2.68 2 3.53v16.94c0 .85.69 1.53 1.55 1.53h16.9c.86 0 1.55-.68 1.55-1.53V3.53c0-.85-.69-1.53-1.55-1.53ZM8.06 18.74H5.12V9.25h2.94v9.49ZM6.59 7.95a1.7 1.7 0 1 1 0-3.4 1.7 1.7 0 0 1 0 3.4Zm12.15 10.79H15.8v-4.62c0-1.1-.02-2.51-1.53-2.51-1.53 0-1.76 1.2-1.76 2.43v4.7H9.58V9.25h2.82v1.3h.04c.39-.74 1.35-1.53 2.78-1.53 2.97 0 3.52 1.95 3.52 4.49v5.23Z"/></svg>
-      </a>
-      <a href="https://youtube.com/@lidexblockchain?si=IMOkbwd-5myFp99q" target="_blank" rel="noopener noreferrer" aria-label="Lidex on YouTube">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M23.5 6.2a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.51A3.02 3.02 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3.02 3.02 0 0 0 2.12 2.14c1.88.51 9.38.51 9.38.51s7.5 0 9.38-.51a3.02 3.02 0 0 0 2.12-2.14A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8ZM9.55 15.58V8.42L15.82 12l-6.27 3.58Z"/></svg>
-      </a>
-    </nav>
+  <div class="landing-wrap">
+    <div class="lp-footer-grid">
+      <div class="lp-footer-brand">
+        <strong>LIDEX BLOCKCHAIN</strong>
+        <p>The Universal Interoperability Infrastructure. An independent Layer 1 blockchain built for an open and connected digital ecosystem.</p>
+        <nav class="social-links" aria-label="Social media">
+          <a href="https://x.com/lidexOfficial" target="_blank" rel="noopener noreferrer" aria-label="Lidex on X">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18.9 2H22l-6.78 7.75L23.2 22h-6.25l-4.9-7.45L5.52 22H2.4l7.25-8.29L1.8 2h6.4l4.43 6.78L18.9 2Zm-1.1 18h1.73L7.28 3.9H5.42L17.8 20Z"/></svg>
+          </a>
+          <a href="https://t.me/lidexofficials" target="_blank" rel="noopener noreferrer" aria-label="Lidex on Telegram">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21.9 4.2 18.6 20c-.25 1.12-.91 1.4-1.85.87l-5.1-3.76-2.46 2.37c-.27.27-.5.5-1.03.5l.37-5.2 9.46-8.55c.41-.37-.09-.57-.64-.2L5.66 13.4.62 11.83c-1.1-.34-1.12-1.1.23-1.63L20.56 2.6c.91-.34 1.71.22 1.34 1.6Z"/></svg>
+          </a>
+          <a href="https://www.linkedin.com/company/lidexblockchain/" target="_blank" rel="noopener noreferrer" aria-label="Lidex on LinkedIn">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.45 2H3.55C2.69 2 2 2.68 2 3.53v16.94c0 .85.69 1.53 1.55 1.53h16.9c.86 0 1.55-.68 1.55-1.53V3.53c0-.85-.69-1.53-1.55-1.53ZM8.06 18.74H5.12V9.25h2.94v9.49ZM6.59 7.95a1.7 1.7 0 1 1 0-3.4 1.7 1.7 0 0 1 0 3.4Zm12.15 10.79H15.8v-4.62c0-1.1-.02-2.51-1.53-2.51-1.53 0-1.76 1.2-1.76 2.43v4.7H9.58V9.25h2.82v1.3h.04c.39-.74 1.35-1.53 2.78-1.53 2.97 0 3.52 1.95 3.52 4.49v5.23Z"/></svg>
+          </a>
+          <a href="https://youtube.com/@lidexblockchain?si=IMOkbwd-5myFp99q" target="_blank" rel="noopener noreferrer" aria-label="Lidex on YouTube">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M23.5 6.2a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.51A3.02 3.02 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3.02 3.02 0 0 0 2.12 2.14c1.88.51 9.38.51 9.38.51s7.5 0 9.38-.51a3.02 3.02 0 0 0 2.12-2.14A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8ZM9.55 15.58V8.42L15.82 12l-6.27 3.58Z"/></svg>
+          </a>
+        </nav>
+      </div>
+      <div class="lp-footer-col">
+        <h4>Network</h4>
+        <a href="#/">Mainnet</a>
+        <a href="#network">Network Information</a>
+        <a href="#/validators">Validators</a>
+        <a href="https://explorer.lidex.tech" target="_blank" rel="noopener noreferrer">LIDEX Explorer</a>
+      </div>
+      <div class="lp-footer-col">
+        <h4>Ecosystem</h4>
+        <a href="#ecosystem">Decentralized Applications</a>
+        <a href="#/create">Digital Assets</a>
+        <a href="#ldx">LDX Native Coin</a>
+        <a href="#join">Ecosystem Development</a>
+      </div>
+      <div class="lp-footer-col">
+        <h4>Developers</h4>
+        <a href="https://github.com/lidex020/blockchain" target="_blank" rel="noopener noreferrer">Documentation</a>
+        <a href="#network">RPC Configuration</a>
+        <a href="#network">WebSocket</a>
+        <a href="#developers">Developer Resources</a>
+      </div>
+      <div class="lp-footer-col">
+        <h4>Official Resources</h4>
+        <a href="https://lidex.tech/" target="_blank" rel="noopener noreferrer">Website</a>
+        <a href="https://explorer.lidex.tech" target="_blank" rel="noopener noreferrer">Explorer</a>
+        <a href="https://rpc.lidex.tech" target="_blank" rel="noopener noreferrer">RPC</a>
+        <a href="wss://ws.lidex.tech" target="_blank" rel="noopener noreferrer">WebSocket</a>
+      </div>
+    </div>
+    <div class="lp-footer-bottom">
+      <p id="landingFooterStatus">Node connection is checked live.</p>
+      <a id="landingOpenExplorer" href="https://lidex.tech/" hidden>Visit Lidex</a>
+      <button class="btn ghost" id="retryNode" type="button" hidden>Retry connection</button>
+      <p>LIDEX — Independent. Open. Interoperable.</p>
+      <p>© 2027 LIDEX Blockchain Technology. All rights reserved.</p>
+    </div>
   </div>
 </footer>
+
 
 <footer class="site-footer" id="explorerFooter" hidden>
   <p id="footerNote">Lidex is a proposed network. Everything on this screen is read from, or written through, the node serving this page. Nothing here is a financial offer, and LDX has no guaranteed value.</p>
@@ -617,6 +823,11 @@ async function route() {
   const explorerPage = document.getElementById('explorerPage');
   const explorerFooter = document.getElementById('explorerFooter');
   const landingMode = !location.hash.startsWith('#/');
+  if (!landingMode && landingMobileMenu) {
+    landingMobileMenu.hidden = true;
+    landingMenuBtn.classList.remove('open');
+    landingMenuBtn.setAttribute('aria-expanded', 'false');
+  }
   document.getElementById('landingHeader').hidden = !landingMode;
   document.getElementById('landingPage').hidden = !landingMode;
   document.getElementById('landingFooter').hidden = !landingMode;
@@ -705,15 +916,15 @@ async function boot() {
     if (BigInt(status.chainId) !== BigInt(App.net.chainId)) {
       throw new Error(`Node status chain ID ${status.chainId} does not match explorer network chain ID ${App.net.chainId}.`);
     }
-    document.getElementById('landingLive').classList.remove('down');
-    document.getElementById('netStatus').classList.remove('down');
-    document.getElementById('landingNodeState').textContent = 'Connected to live node';
-    document.getElementById('landingChainId').textContent = App.net.chainId;
-    document.getElementById('landingHeight').textContent = fmtNum(status.height);
+    document.getElementById('heroStatusChip').classList.remove('down');
+    document.getElementById('heroNetStatus').textContent = 'Mainnet Live';
+    document.getElementById('heroChainId').textContent = App.net.chainId;
     document.getElementById('landingFooterStatus').textContent =
       `${fmtNum(status.validators)} validators · ${fmtLdx(supply.totalIssued, 0)} LDX issued`;
+    document.getElementById('netStatus').classList.remove('down');
     document.getElementById('netStatus').classList.add('live');
     document.getElementById('netStatus').textContent = `chain ${App.net.chainId} · live`;
+    await loadLandingStats();
     document.getElementById('connectBtn').onclick = connectWallet;
     retryButton.hidden = true;
     retryButton.disabled = false;
@@ -738,14 +949,15 @@ async function boot() {
   } catch (err) {
     console.error('Lidex node connection failed:', err);
     App.net = { chainId: '—', rpcUrl: '', contracts: {}, currency: { ticker: 'LDX' } };
-    document.getElementById('landingLive').classList.add('down');
+    document.getElementById('heroStatusChip').classList.add('down');
+    document.getElementById('heroNetStatus').textContent = 'Live data temporarily unavailable';
     const openedFromFile = location.protocol === 'file:';
-    document.getElementById('landingNodeState').textContent = openedFromFile
-      ? 'Open this explorer through the running devnet'
-      : 'Node connection unavailable';
     document.getElementById('landingFooterStatus').textContent = openedFromFile
       ? 'An HTML file opened from disk cannot load the node configuration. Start the devnet, then open the explorer URL it prints.'
       : `Node connection failed: ${err.message}`;
+    document.getElementById('lpNetStatus').textContent = 'Live data temporarily unavailable';
+    document.getElementById('lpNetStatus').classList.remove('live');
+    document.getElementById('lpLiveNote').hidden = false;
     document.getElementById('landingOpenExplorer').hidden = !openedFromFile;
     document.getElementById('netStatus').classList.add('down');
     document.getElementById('netStatus').textContent = 'no node';
@@ -1510,6 +1722,54 @@ function decodeSystem(data) {
 
 function wireCopyables(root) {
   root.querySelectorAll('[data-copy]').forEach((n) => (n.onclick = () => copy(n.dataset.copy)));
+}
+
+async function loadLandingStats() {
+  const setText = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+  };
+  try {
+    const [blockNumber, status, supply] = await Promise.all([
+      rpc('eth_blockNumber'), rpc('fs_status'), rpc('fs_supply'),
+    ]);
+    const block = await rpc('eth_getBlockByNumber', [blockNumber, false]);
+    const txs = Array.isArray(block?.transactions) ? block.transactions : [];
+    setText('lpBlockHeight', fmtNum(BigInt(blockNumber)));
+    setText('lpValidators', fmtNum(status.validators));
+    setText('lpTotalIssued', `${fmtLdx(supply.totalIssued, 0)} LDX`);
+    setText('lpLatestTx', txs.length ? `${txs.length} txs · ${short(txs[0], 6)}` : 'No transactions in latest block');
+    setText('lpNetStatus', 'Mainnet Live');
+    const netStatusEl = document.getElementById('lpNetStatus');
+    netStatusEl.classList.add('live');
+    document.getElementById('lpLiveNote').hidden = true;
+  } catch (err) {
+    setText('lpBlockHeight', '—');
+    setText('lpValidators', '—');
+    setText('lpTotalIssued', '—');
+    setText('lpLatestTx', '—');
+    setText('lpNetStatus', 'Live data temporarily unavailable');
+    document.getElementById('lpNetStatus').classList.remove('live');
+    document.getElementById('lpLiveNote').hidden = false;
+  }
+}
+
+/* ----------------------- landing mobile menu ----------------------- */
+const landingMenuBtn = document.getElementById('landingMenuBtn');
+const landingMobileMenu = document.getElementById('landingMobileMenu');
+if (landingMenuBtn && landingMobileMenu) {
+  const closeLandingMenu = () => {
+    landingMobileMenu.hidden = true;
+    landingMenuBtn.setAttribute('aria-expanded', 'false');
+    landingMenuBtn.classList.remove('open');
+  };
+  landingMenuBtn.onclick = () => {
+    const willOpen = landingMobileMenu.hidden;
+    landingMobileMenu.hidden = !willOpen;
+    landingMenuBtn.setAttribute('aria-expanded', String(willOpen));
+    landingMenuBtn.classList.toggle('open', willOpen);
+  };
+  landingMobileMenu.querySelectorAll('a').forEach((a) => a.addEventListener('click', closeLandingMenu));
 }
 
 document.getElementById('retryNode').onclick = boot;
