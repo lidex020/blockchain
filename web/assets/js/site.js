@@ -13,9 +13,18 @@
 
   /* ---------- low-level JSON-RPC ---------- */
   let rpcSeq = 0;
+  const FETCH_TIMEOUT = 8000; // 8s — fail fast so the UI doesn't hang
+
+  function fetchWithTimeout(url, options) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT);
+    return fetch(url, { ...options, signal: ctrl.signal })
+      .finally(() => clearTimeout(timer));
+  }
+
   async function rpcCall(method, params, endpoint) {
     const base = endpoint || RPC_ENDPOINTS[0];
-    const res = await fetch(base, {
+    const res = await fetchWithTimeout(base, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcSeq, method, params: params || [] }),
@@ -40,7 +49,7 @@
   /* When the RPC is unreachable, try the Explorer's public API for
      block height, chain info, and validator count. */
   async function explorerFetch(path) {
-    const res = await fetch(EXPLORER_URL + path, {
+    const res = await fetchWithTimeout(EXPLORER_URL + path, {
       headers: { 'Accept': 'application/json' },
     });
     if (!res.ok) throw new Error('Explorer HTTP ' + res.status);
