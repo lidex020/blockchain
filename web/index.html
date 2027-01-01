@@ -450,6 +450,7 @@
   .lp-footer-col h4 { color: var(--accent-2); font-size: 12px; text-transform: uppercase; letter-spacing: .12em; margin: 0 0 14px; }
   .lp-footer-col a { display: block; color: var(--muted); font-size: 13.5px; padding: 5px 0; transition: color .16s ease; }
   .lp-footer-col a:hover { color: var(--accent-2); }
+  .lp-footer-col .lp-ws-addr { display: block; color: var(--muted); font-size: 13.5px; padding: 5px 0; font-family: var(--mono); word-break: break-all; }
   .lp-footer-bottom {
     display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
     margin-top: 44px; padding-top: 24px; border-top: 1px solid var(--line);
@@ -752,7 +753,7 @@
         <a href="https://lidex.tech/" target="_blank" rel="noopener noreferrer">Website</a>
         <a href="https://explorer.lidex.tech" target="_blank" rel="noopener noreferrer">Explorer</a>
         <a href="https://rpc.lidex.tech" target="_blank" rel="noopener noreferrer">RPC</a>
-        <a href="wss://ws.lidex.tech" target="_blank" rel="noopener noreferrer">WebSocket</a>
+        <span class="lp-ws-addr">wss://ws.lidex.tech</span>
       </div>
     </div>
     <div class="lp-footer-bottom">
